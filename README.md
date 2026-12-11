@@ -113,12 +113,12 @@ vault.
 
 ## When to use something else
 
-| If you need | Use |
-| --- | --- |
-| Names, places and many more types, and you can run a Python service | [Microsoft Presidio](https://github.com/microsoft/presidio) |
-| A check in a Python gateway you already run in front of the model | [LLM Guard](https://github.com/protectai/llm-guard) `Anonymize` |
-| Broad detection, and you are fine sending raw text to a vendor | A hosted data-loss-prevention API |
-| Card, account and ID numbers kept on the user's device, with a review step your code cannot skip | This library |
+| If you need                                                                                      | Use                                                             |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Names, places and many more types, and you can run a Python service                              | [Microsoft Presidio](https://github.com/microsoft/presidio)     |
+| A check in a Python gateway you already run in front of the model                                | [LLM Guard](https://github.com/protectai/llm-guard) `Anonymize` |
+| Broad detection, and you are fine sending raw text to a vendor                                   | A hosted data-loss-prevention API                               |
+| Card, account and ID numbers kept on the user's device, with a review step your code cannot skip | This library                                                    |
 
 ## Install
 
