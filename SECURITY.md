@@ -5,7 +5,7 @@
 **Please report security issues privately — do not open a public issue.**
 
 - Preferred: open a [GitHub private security advisory](https://github.com/gainratio/privacy-core/security/advisories/new)
-  (Security → *Report a vulnerability*).
+  (Security → _Report a vulnerability_).
 - Or email **harish.seshadri@gmail.com** with `SECURITY` in the subject.
 
 Useful things to include: what you found, how to reproduce it, the affected
@@ -28,7 +28,7 @@ upgrade to the current release.
 privacy-core's whole design is **raw private text never crosses the wire**. The parts
 worth probing:
 
-- **The type-enforced Egress Guard.** Provider adapters accept *only* the branded
+- **The type-enforced Egress Guard.** Provider adapters accept _only_ the branded
   `RedactedPayload` (`src/egress.ts`), whose sole legitimate constructor is
   `redactForEgress` (`src/redact.ts`). A raw `string` is not assignable — handing raw
   text to a provider is a **compile error**, not a runtime check. The brand factory

@@ -195,7 +195,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Overlapping spans are merged into their union instead of dropped.** When
   two rules matched overlapping text, `detect()` kept the earlier/longer span
   and DROPPED the other, uncovering whatever the dropped span held beyond the
-  overlap. The first 0.3.0 candidate made this an active leak (see *Security*);
+  overlap. The first 0.3.0 candidate made this an active leak (see _Security_);
   it also lost `(747)\t712-1349` in `$1(747)\t712-1349` and the card in
   `(144).076-2191 4111-1111-1111-1111`. The earlier span now extends to the later
   one's end — its type is kept, its value becomes the union's exact text, and
@@ -298,8 +298,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Egress receipts now carry `detector_version: "2"`.** `DETECTOR_VERSION` is
   bumped from `"1"` because the detection ruleset changed (the Unicode email,
-  spaced/unseparated SSN and NANP phone recognizers under *Fixed*, and the SSN
-  and phone narrowings under *Security* fixed before release), so a 0.3.0
+  spaced/unseparated SSN and NANP phone recognizers under _Fixed_, and the SSN
+  and phone narrowings under _Security_ fixed before release), so a 0.3.0
   receipt can be told apart from one sealed by 0.2.x. This is a wire-visible
   change: a verifier that compares `detector_version` against an allow-list must
   accept `"2"`. Receipts sealed with a caller-pinned `detectorVersion` are
@@ -313,7 +313,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   account/routing numbers) and says names and free-text PII are not detected;
   the `anonymization` keyword is removed (the README already says redaction does
   not make data anonymous). The README headline no longer implies general name
-  detection, notes that the demo's *Grace Hopper* is one of 3 built-in demo
+  detection, notes that the demo's _Grace Hopper_ is one of 3 built-in demo
   names, and "The model never sees you" is now "The model never sees what the
   detector catches". Docs only — no behavior or wire change.
 
@@ -331,8 +331,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   followed by its expiry, a phone glued to an extension, a dot-separated SSN, a
   card after another digit group and an SSN right after a reference number, the
   shapes the security reviews found leaking — and
-  the Playwright suite asserts each raw value *and its
-  identifying fragments* are absent from both the intercepted request body and
+  the Playwright suite asserts each raw value _and its
+  identifying fragments_ are absent from both the intercepted request body and
   the rendered wire pane, requires the placeholders those recognizers must mint
   (non-vacuity), and fails on any console error or warning during the flow. A
   Node test with a spied `fetch` cannot vouch for `u`-flag regex semantics under
@@ -345,7 +345,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Account number: 100200300` stays an `ACCOUNT` even though those digits are also
   a structurally valid SSN.
 - **The README now publishes a per-type coverage table** ("What it recognizes,
-  exactly") stating what each recognizer accepts *and* what it does not, and the
+  exactly") stating what each recognizer accepts _and_ what it does not, and the
   QUICKSTART, ARCHITECTURE TL;DR and `detect()` docstring point at it instead of
   implying the detector finds all PII.
 - **The architecture diagram is now an inline mermaid fence**, and the d2 source
@@ -524,7 +524,8 @@ A breaking release (the egress API changed, see below). Also drops the local
 
 Initial graduation from the proven spike: deterministic detection spine +
 reversible in-memory vault + type-enforced Egress Guard + redact→rehydrate loop
-+ demo.
+
+- demo.
 
 ### Added
 
