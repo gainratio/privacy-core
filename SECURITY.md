@@ -35,8 +35,8 @@ worth probing:
   (`mintPendingRedaction`) is deliberately not exported from the public barrel.
 - **The reversible vault.** `Vault` (`src/vault.ts`) maps typed placeholders
   (`[CARD_1]`, `[NAME_2]`) back to real values **in memory only** (v0, by design — it
-  clears on reload). Rehydration runs on-device after the reply; real values never
-  leave the machine. Under a bound vault, an unresolvable placeholder fails closed
+  clears on reload). Rehydration runs on-device after the reply, and the vault itself is
+  never sent. Under a bound vault, an unresolvable placeholder fails closed
   (`UnresolvedPlaceholderError`) rather than leaving a lookalike token in place.
 - **The audited escape hatch.** `unsafeBypass` is the only way to hand raw text to a
   provider, and it must emit an `AuditEntry`. A bypass that leaves no audit trail is

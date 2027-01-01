@@ -22,8 +22,15 @@ const RAW_VALUES = [
   "021000021",
   "GB82 WEST 1234 5698 7654 32",
   "4242 4242 4242 4242",
+  "01/05/2026",
   "Whole Foods",
   "$1,482.10",
+  "01/09/2026",
+  "Starbucks",
+  "$7.45",
+  "01/14/2026",
+  "Amazon",
+  "$329.00",
 ];
 
 /**
@@ -193,8 +200,15 @@ test("redact → send → rehydrate: only placeholders cross the wire", async ({
   for (const token of REQUIRED_TOKENS) {
     await expect(wire).toContainText(token);
   }
+  const typed = await page.locator("#input").inputValue();
   for (const raw of ALL_LEAKS) {
+    expect(typed, `not in the demo's text: ${raw}`).toContain(raw);
     await expect(wire).not.toContainText(raw);
+  }
+  // ALL_LEAKS has to cover everything the demo hides, or a leak could pass unseen.
+  for (const hidden of await page.locator("#set .raw").allTextContents()) {
+    const listed = ALL_LEAKS.some((raw) => hidden.includes(raw));
+    expect(listed, `add this to RAW_VALUES: ${hidden}`).toBe(true);
   }
 
   // The send button IS the explicit approval step — say so on its face.
@@ -217,7 +231,7 @@ test("redact → send → rehydrate: only placeholders cross the wire", async ({
   expect(consoleProblems, consoleProblems.join("\n")).toEqual([]);
 
   // Write to the gitignored artifacts dir so test runs never churn the tree.
-  // The committed README hero (docs/assets/demo.png) is a stable, decoupled snapshot.
+  // The screenshot in docs/API.md (docs/assets/demo.png) is a separate, committed file.
   await page.screenshot({
     path: "test-results/redact-send-rehydrate.png",
     fullPage: true,

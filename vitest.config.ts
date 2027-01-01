@@ -1,6 +1,17 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // examples/try.mjs imports the package by name. Point that name at src/ so
+  // test/readme.contract.test.ts runs the README example against this commit.
+  resolve: {
+    alias: [
+      {
+        find: /^@gainratio\/privacy-core$/,
+        replacement: fileURLToPath(new URL("src/index.ts", import.meta.url)),
+      },
+    ],
+  },
   test: {
     environment: "node",
     include: ["test/**/*.test.ts"],

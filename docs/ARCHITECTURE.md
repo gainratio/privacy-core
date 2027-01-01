@@ -1,19 +1,27 @@
 # Architecture
 
-**TL;DR** — raw private text stays on-device. A deterministic detector finds structured
-identifiers (cards, IBANs, SSNs, emails, US phones, labeled account/routing
-numbers) from a fixed, published ruleset (names and free-text PII are not
-generally detected). A reversible vault swaps each detected value for
-a typed placeholder, and a **type-enforced Egress Guard** makes it a *compile
-error* to hand raw text to an LLM provider. The model's reply is rehydrated
-locally, so detected values never cross the wire. What the ruleset covers — and
-what it deliberately does not — is the
-[coverage table](DETECTION.md); the human review step
-is what covers the rest.
+This page explains how the library hides private values, what the tests prove, and what
+it can't protect you from. You don't need it to use the library. For that, see
+[Using the library](API.md).
+
+In short: a fixed set of patterns and number checks finds card numbers, IBANs, SSNs,
+emails, US phone numbers, amounts, dates, and the numbers after "Account number:" and
+"Routing number:", if they are written in a way it knows. It does not use AI to find them.
+Each value is swapped for a label such as `[CARD_1]`, and the real value is kept in memory,
+in a table called the vault. Your app shows a person the text. Only after they approve it
+will the library pass it to an AI provider, and TypeScript refuses to compile code that
+passes raw text instead. When the answer comes back, the labels are swapped for the real
+values on the same machine.
+
+The patterns don't find names or other plain words. The [full list](DETECTION.md) says
+exactly what they find. The person reading the text has to catch the rest.
+
+There is also a clickable map of the code. Clone the repo and open
+[`docs/architecture/index.html`](architecture/index.html) in a browser.
 
 ```mermaid
 flowchart TD
-    subgraph device["Your device — real values live only here"]
+    subgraph device["Your device — the values it recognizes stay here"]
         raw["Raw text<br/>bank statement, medical note, contract"]
         redact["redactForEgress()<br/>the vault keeps the real value;<br/>the text gets a placeholder like [CARD_1]"]
         approve["approve()<br/>you review the proposal and an audit entry is written —<br/>only this step mints a RedactedPayload"]
@@ -24,7 +32,7 @@ flowchart TD
     end
     raw --> redact
     redact --> approve
-    approve -->|"placeholders only"| provider
+    approve -->|"the approved text"| provider
     provider -->|"redacted reply"| rehydrate
 ```
 
@@ -60,7 +68,7 @@ flowchart TD
    only `RedactedPayload`. A raw `string` is not assignable, so leaking raw text to a
    provider fails at `tsc` time, not in code review. `assertApproved` re-checks the
    capability at runtime; the one escape hatch, `unsafeBypass`, must emit an `AuditEntry`.
-5. **Providers** (`src/providers/`) put *only placeholders* on the wire.
+5. **Providers** (`src/providers/`) send the approved text and nothing else from your app.
    `makeProvider()` picks `OpenRouterProvider` (OpenAI-compatible) when an API key is
    configured, else `NoLLMProvider` — an offline echo so the whole loop runs cold.
 6. **`rehydrate()`** (`src/rehydrate.ts`) walks the reply's placeholders and restores
@@ -111,7 +119,8 @@ flowchart TD
 
 ## Security and trust model
 
-- **Verified:** every payload a provider receives was minted by `approve()`. TypeScript checks
+- **Verified:** every payload a provider receives was minted by `approve()`, or by
+  `unsafeBypass`, which always writes an audit entry. TypeScript checks
   that at build time (a branded type), and `assertApproved()` checks it again at run time by
   object identity in a module-private registry. Optional receipts are Ed25519-signed with your
   key via [`@gainratio/avow`](https://www.npmjs.com/package/@gainratio/avow) and verifiable with
@@ -141,8 +150,9 @@ See [SECURITY.md](../SECURITY.md) for reporting a vulnerability.
 
 | Claim | Backed by |
 | --- | --- |
-| Only labels cross the network | `pnpm test:e2e` drives the browser demo in real Chromium, intercepts the outbound request, and fails if any real value is in it ([`e2e/`](../e2e/)) |
-| Every format in the recognized table is redacted at the wire | [`test/detector-completeness.test.ts`](../test/detector-completeness.test.ts) |
+| In the demo, every recognized value crosses the network as a label | `pnpm test:e2e` drives the browser demo in real Chromium, intercepts the outbound request, and fails if any private value from the demo's text is in it ([`e2e/`](../e2e/)) |
+| Every example in [the detection table](DETECTION.md) is hidden or sent, just as the table says | [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) |
+| Twelve common formats never reach the network | [`test/detector-completeness.test.ts`](../test/detector-completeness.test.ts) |
 | Nothing v0.2.2 redacted stops being redacted | [`test/v022-recall-floor.test.ts`](../test/v022-recall-floor.test.ts) (a frozen copy of the v0.2.2 recognizers) |
 | A raw string cannot reach a provider | [`test/brand-compile-proof.test.ts`](../test/brand-compile-proof.test.ts) and `pnpm build` |
 | Hostile input stays fast: 512 KiB of card-, IBAN- or email-shaped text in under 1.5 s (measured 100–250 ms on a CI-class Linux container, Node 22) | [`test/detection-regressions.test.ts`](../test/detection-regressions.test.ts), timed outside coverage instrumentation |
@@ -160,8 +170,8 @@ text it receives.
 Read this before you trust it with anything that matters. Over-claiming privacy
 is worse than claiming none.
 
-- **It only hides what it recognizes**, and that set is exactly the table above —
-  patterns plus checksums plus two small dictionaries. It will miss an oddly
+- **It only hides what it recognizes**, and that is exactly what
+  [the detection page](DETECTION.md) lists. It will miss an oddly
   formatted account number, an unusual name, a kind of private data nobody wrote
   a rule for. The built-in name list is three demo names; general name detection
   is not shipped. **That is why you review the outgoing text before it goes.** A
