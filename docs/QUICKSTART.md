@@ -15,14 +15,17 @@ walkthrough](https://open-source.gainratio.com/privacy-core/).
 pnpm install && pnpm demo
 ```
 
-Open <http://localhost:5173>. A synthetic bank statement is pre-loaded. You see
-the raw text, the exact text that will be sent (every **recognized** value
-replaced by a label like `[CARD_1]` — the
-[coverage table](DETECTION.md) is the precise list of
-what that includes), and — after you click **Approve & send** — the answer with
-your real values put back locally. With no key set, a built-in offline stand-in
-model (`NoLLMProvider`) is used, so the whole loop runs with nothing on the
-network.
+Open <http://localhost:5173>. A made-up bank statement is already filled in. You see
+the original text and the exact text that will be sent, with every value the library
+recognizes replaced by a label like `[CARD_1]`. [This list](DETECTION.md) says what it
+recognizes. Click **Approve & send**, and you see the answer with the real values put
+back. With no key set, the demo uses an offline stand-in for the AI
+(`NoLLMProvider`), so nothing goes over the network.
+
+![The demo, step by step: the made-up statement, each value next to its label, the text that will be sent, and the answer with the real values put back](assets/live-demo.gif)
+
+The demo hides the name Ada Lovelace and the shops, because three names and five shops
+are built in for it. It won't hide the names in your own text. Paste some and see.
 
 Reviewing that middle pane is not decoration: it is how anything outside the
 coverage table gets caught.
@@ -42,10 +45,10 @@ lsof -ti tcp:5173   # any output means a server is still up — stop it, then re
 
 ## Call a real model
 
-Copy `.env.example` → `examples/demo/.env`, set `OPENROUTER_API_KEY`, and add
-`VITE_USE_OPENROUTER=1`. The demo then routes through a same-origin dev proxy
-that injects the key server-side — it never reaches the browser bundle. Either
-way, only labels cross the wire.
+Copy `.env.example` to `examples/demo/.env`, set `OPENROUTER_API_KEY`, and add
+`VITE_USE_OPENROUTER=1`. The demo then sends its requests through the local dev server,
+which adds the key, so the key never reaches the browser. The text you approve goes to
+OpenRouter, with every value the library recognized replaced by a label.
 
 ## Prove it without watching
 

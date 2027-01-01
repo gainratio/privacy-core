@@ -2,11 +2,19 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MERCHANTS, NAMES } from "../src/detect/patterns.js";
+import {
+  approve,
+  redactForEgress,
+  rehydrate,
+  UnapprovedPayloadError,
+  Vault,
+} from "../src/index.js";
 
 /**
  * The README contract. The README is for someone who has never heard of this
  * package and gives it a minute, so this pins its shape (title, one-sentence
- * description, sections in order, a word limit), runs the pasted example, and
+ * description, sections in order, a word limit), runs the pasted examples, and
  * checks the facts it promises: the name that is NOT caught, the limits, the
  * links, and a banned-jargon list. It does not judge the prose.
  */
@@ -88,6 +96,8 @@ describe("README contract", () => {
     expect(pkg.description.length).toBeLessThanOrEqual(120);
     expect(pkg.description).toMatch(/card numbers/);
     expect(pkg.description).toMatch(/AI/);
+    // Passport and licence numbers are "ID numbers" too, and nothing finds them.
+    expect(pkg.description).not.toMatch(/ID numbers|\bnames?\b|\ball\b/i);
   });
 
   it("is short enough to read in a couple of minutes", () => {
@@ -110,11 +120,29 @@ describe("README contract", () => {
     expect(tryIt).toMatch(/the name was not/i);
   });
 
+  it("says that asking the person is the app's job, not the library's", () => {
+    expect(section("## Try it")).toMatch(/can't tell\s+whether anyone/);
+  });
+
   it("states the honest limits", () => {
     const limits = section("## What it does not do");
-    for (const fact of [/names/i, /anonymous/i, /memory/i, /512 KiB/]) {
+    for (const fact of [
+      /names/i,
+      /can't\s+add up amounts/,
+      /calls the AI\s+directly/,
+      /anonymous/i,
+      /memory/i,
+      /512 KiB/,
+    ]) {
       expect(limits).toMatch(fact);
     }
+  });
+
+  it("owns up to the names and shops that are built in for the demo", () => {
+    expect([NAMES.length, MERCHANTS.length]).toEqual([3, 5]);
+    expect(section("## What it does not do")).toMatch(
+      /Three names and\s+five shops are built in/,
+    );
   });
 
   it("links every doc under Learn more", () => {
@@ -177,8 +205,54 @@ describe("the README example is real", () => {
 });
 
 describe("docs/API.md", () => {
+  const api = readFileSync(join(root, "docs/API.md"), "utf8");
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("says which published version its examples were run against", () => {
-    const api = readFileSync(join(root, "docs/API.md"), "utf8");
     expect(api).toContain(`version ${pkg.version}`);
   });
+
+  const ANSWER = "I refunded [CARD_1].";
+  it.each([
+    ["examples/your-ai.mjs", { answer: ANSWER }],
+    [
+      "examples/openrouter.mjs",
+      { choices: [{ message: { content: ANSWER } }] },
+    ],
+  ])(
+    "quotes %s, which sends labels and nothing unapproved",
+    async (file, reply) => {
+      expect(api).toContain(readFileSync(join(root, file), "utf8"));
+      const sent: string[] = [];
+      vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+        sent.push(String(init.body));
+        return Response.json(reply);
+      });
+      const { ai } = await import(
+        /* @vite-ignore */ pathToFileURL(join(root, file)).href
+      );
+
+      const vault = new Vault();
+      const pending = await redactForEgress(
+        "Refund 4242 4242 4242 4242",
+        vault,
+      );
+      const payload = approve(pending, () => {});
+      const { redactedText } = await ai.complete(payload);
+      expect(rehydrate(redactedText, vault, payload.vaultRef)).toBe(
+        "I refunded 4242 4242 4242 4242.",
+      );
+
+      const unapproved = { redactedText: "Refund 4242 4242 4242 4242" };
+      await expect(ai.complete(unapproved)).rejects.toThrow(
+        UnapprovedPayloadError,
+      );
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain("Refund [CARD_1]");
+      expect(sent[0]).not.toContain("4242");
+    },
+  );
 });

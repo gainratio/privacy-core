@@ -20,7 +20,7 @@ There is also a clickable map of the code. Clone the repo and open
 
 ```mermaid
 flowchart TD
-    subgraph device["Your device — real values live only here"]
+    subgraph device["Your device — the values it recognizes stay here"]
         raw["Raw text<br/>bank statement, medical note, contract"]
         redact["redactForEgress()<br/>the vault keeps the real value;<br/>the text gets a placeholder like [CARD_1]"]
         approve["approve()<br/>you review the proposal and an audit entry is written —<br/>only this step mints a RedactedPayload"]
@@ -31,7 +31,7 @@ flowchart TD
     end
     raw --> redact
     redact --> approve
-    approve -->|"placeholders only"| provider
+    approve -->|"the approved text"| provider
     provider -->|"redacted reply"| rehydrate
 ```
 
@@ -67,7 +67,7 @@ flowchart TD
    only `RedactedPayload`. A raw `string` is not assignable, so leaking raw text to a
    provider fails at `tsc` time, not in code review. `assertApproved` re-checks the
    capability at runtime; the one escape hatch, `unsafeBypass`, must emit an `AuditEntry`.
-5. **Providers** (`src/providers/`) put *only placeholders* on the wire.
+5. **Providers** (`src/providers/`) send the approved text and nothing else from your app.
    `makeProvider()` picks `OpenRouterProvider` (OpenAI-compatible) when an API key is
    configured, else `NoLLMProvider` — an offline echo so the whole loop runs cold.
 6. **`rehydrate()`** (`src/rehydrate.ts`) walks the reply's placeholders and restores
@@ -118,7 +118,8 @@ flowchart TD
 
 ## Security and trust model
 
-- **Verified:** every payload a provider receives was minted by `approve()`. TypeScript checks
+- **Verified:** every payload a provider receives was minted by `approve()`, or by
+  `unsafeBypass`, which always writes an audit entry. TypeScript checks
   that at build time (a branded type), and `assertApproved()` checks it again at run time by
   object identity in a module-private registry. Optional receipts are Ed25519-signed with your
   key via [`@gainratio/avow`](https://www.npmjs.com/package/@gainratio/avow) and verifiable with
@@ -148,7 +149,7 @@ See [SECURITY.md](../SECURITY.md) for reporting a vulnerability.
 
 | Claim | Backed by |
 | --- | --- |
-| Only labels cross the network | `pnpm test:e2e` drives the browser demo in real Chromium, intercepts the outbound request, and fails if any real value is in it ([`e2e/`](../e2e/)) |
+| In the demo, every recognized value crosses the network as a label | `pnpm test:e2e` drives the browser demo in real Chromium, intercepts the outbound request, and fails if any private value from the demo's text is in it ([`e2e/`](../e2e/)) |
 | Every format in the recognized table is redacted at the wire | [`test/detector-completeness.test.ts`](../test/detector-completeness.test.ts) |
 | Nothing v0.2.2 redacted stops being redacted | [`test/v022-recall-floor.test.ts`](../test/v022-recall-floor.test.ts) (a frozen copy of the v0.2.2 recognizers) |
 | A raw string cannot reach a provider | [`test/brand-compile-proof.test.ts`](../test/brand-compile-proof.test.ts) and `pnpm build` |
