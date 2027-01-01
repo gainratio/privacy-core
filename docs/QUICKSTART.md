@@ -1,10 +1,14 @@
-# Quickstart
+# Run the browser demo
 
-Two ways in. If you just want to see what the library does, start with the
-[README](../README.md) — it has a copy-pasteable Node script and its real
-output. This page is for running the demo app and the repo's checks.
+This page shows how to run the demo on your computer and click through it: paste a
+bank statement, see what would be sent, approve it, and read the answer. It also shows
+how to connect the demo to a real AI. If you only want a short script to try, use the
+one in the [README](../README.md).
 
-## Run the browser demo (no API key needed)
+To see it without installing anything, [watch the
+walkthrough](https://open-source.gainratio.com/privacy-core/).
+
+## Run it (no API key needed)
 
 ```bash
 # Prereqs: Node >= 22.13, pnpm (pinned via packageManager). From the repo root:
@@ -23,7 +27,8 @@ network.
 Reviewing that middle pane is not decoration: it is how anything outside the
 coverage table gets caught.
 
-Open the browser's network tab while you click. Only labels go out.
+Open the browser's network tab while you click. For the values it recognized, only
+the labels go out.
 
 **Stop the demo when you are done** (`Ctrl-C` in that terminal). It holds port
 5173, and the e2e suite reuses an already-running server on that port instead of

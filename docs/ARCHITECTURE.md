@@ -1,15 +1,22 @@
 # Architecture
 
-**TL;DR** — raw private text stays on-device. A deterministic detector finds structured
-identifiers (cards, IBANs, SSNs, emails, US phones, labeled account/routing
-numbers) from a fixed, published ruleset (names and free-text PII are not
-generally detected). A reversible vault swaps each detected value for
-a typed placeholder, and a **type-enforced Egress Guard** makes it a *compile
-error* to hand raw text to an LLM provider. The model's reply is rehydrated
-locally, so detected values never cross the wire. What the ruleset covers — and
-what it deliberately does not — is the
-[coverage table](DETECTION.md); the human review step
-is what covers the rest.
+This page explains how the library hides private values, what the tests prove, and what
+it can't protect you from. You don't need it to use the library. For that, see
+[Using the library](API.md).
+
+In short: a fixed set of patterns and number checks finds card numbers, IBANs, SSNs,
+emails, US phone numbers, and account and routing numbers that have a label next to them.
+It does not use AI to find them. Each value is swapped for a label such as `[CARD_1]`, and
+the real value is kept in memory, in a table called the vault. Your app shows a person the
+text. Only after they approve it will the library pass it to an AI provider, and TypeScript
+refuses to compile code that passes raw text instead. When the answer comes back, the
+labels are swapped for the real values on the same machine.
+
+The patterns don't find names or other plain words. The [full list](DETECTION.md) says
+exactly what they find. The person reading the text has to catch the rest.
+
+There is also a clickable map of the code. Clone the repo and open
+[`docs/architecture/index.html`](architecture/index.html) in a browser.
 
 ```mermaid
 flowchart TD

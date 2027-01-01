@@ -1,10 +1,8 @@
 # What it recognizes
 
-The exact list of formats `@gainratio/privacy-core` finds and replaces, and the ones it does not. Back to the [README](../README.md).
-
-Detection is a fixed ruleset, so the honest version of "it finds the private
-bits" is a list. This is the whole of it. If a format is not in the left column,
-it is not detected, and the review step is what catches it.
+This page lists every kind of private value the library finds, and the ones it misses.
+If something is not under "Recognized", the library will not hide it, and the person who
+reads the text before it is sent has to catch it. Back to the [README](../README.md).
 
 | Type | Recognized | Not recognized |
 | --- | --- | --- |

@@ -5,7 +5,7 @@
     "access": "public"
   },
   "type": "module",
-  "description": "A TypeScript library that hides card numbers, emails and ID numbers from AI models, then puts them back in the reply.",
+  "description": "Hides card numbers, emails and ID numbers before text goes to an AI, then puts them back in the answer.",
   "keywords": [
     "pii",
     "pii-redaction",

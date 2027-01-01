@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The README contract. It pins the plain-English shape (title, one-line
- * description, install line, sections in order), the facts the README
- * promises (the real example output, the name that is NOT caught, the
- * published version it documents), links to the developer docs, and a
- * banned-jargon list. String and regex checks only; it does not judge prose.
+ * The README contract. The README is for someone who has never heard of this
+ * package and gives it a minute, so this pins its shape (title, one-sentence
+ * description, sections in order, a word limit), runs the pasted example, and
+ * checks the facts it promises: the name that is NOT caught, the limits, the
+ * links, and a banned-jargon list. It does not judge the prose.
  */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const readme = readFileSync(join(root, "README.md"), "utf8");
@@ -29,21 +29,31 @@ const section = (heading: string): string => {
   return readme.slice(start, next === -1 ? undefined : next);
 };
 
-/** README prose with fenced code blocks and inline code removed. */
-const prose = readme
+/** What a person reads: no fenced code, badges, pictures, or URLs. */
+const text = readme
   .replace(/```[\s\S]*?```/g, "")
-  .replace(/`[^`\n]*`/g, "")
+  .replace(/^\[!\[.*$/gm, "")
+  .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
   .replace(/\]\([^)]*\)/g, "]");
+
+/** The same text without inline code, for the jargon check. */
+const prose = text.replace(/`[^`\n]*`/g, "");
+
+/** Words a reader has to read, code not counted. The rest belongs in docs/. */
+const MAX_PROSE_WORDS = 600;
+
+/** The contents of the first ```lang block in a section. */
+const fenced = (body: string, lang: string): string => {
+  const found = body.match(new RegExp(`\`\`\`${lang}\\n([\\s\\S]*?)\`\`\``));
+  expect(found, `a ${lang} block`).not.toBeNull();
+  return found?.[1] ?? "";
+};
 
 const SECTION_ORDER = [
   "## Try it",
-  "## How it works",
+  "## When to use it",
   "## What it does not do",
-  "## When to use something else",
-  "## Install",
-  "## Develop",
-  "## More detail",
-  "## License",
+  "## Learn more",
 ];
 
 const BANNED = [
@@ -80,25 +90,13 @@ describe("README contract", () => {
     expect(pkg.description).toMatch(/AI/);
   });
 
-  it("puts the one-line install, in bold, right under the description", () => {
-    const after = readme.slice(readme.indexOf(pkg.description));
-    const next = after
-      .split("\n")
-      .slice(1)
-      .find((line) => line.trim() !== "");
-    expect(next).toContain("**`npm install @gainratio/privacy-core`**");
+  it("is short enough to read in a couple of minutes", () => {
+    const words = text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+    expect(words.length).toBeLessThanOrEqual(MAX_PROSE_WORDS);
   });
 
   it("keeps at most three badges (CI, version, license)", () => {
     expect(readme.split("[![").length - 1).toBeLessThanOrEqual(3);
-  });
-
-  it("links the technical docs, including Getting started, before Try it", () => {
-    const line = lines.find((l) => l.startsWith("**Technical docs:**"));
-    expect(line).toBeDefined();
-    expect(line).toContain("(docs/ARCHITECTURE.md)");
-    expect(line).toContain("(docs/GETTING_STARTED.md)");
-    expect(readme.indexOf("**Technical docs:**")).toBeLessThan(at("## Try it"));
   });
 
   it("has the standard sections, in order", () => {
@@ -106,21 +104,10 @@ describe("README contract", () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 
-  it("shows the real output of the example, including the name it misses", () => {
+  it("says outright that the example's name is not hidden", () => {
     const tryIt = section("## Try it");
-    expect(tryIt).toContain(
-      "will send:  Maria Lopez asked: refund [AMOUNT_1] to card [CARD_1] and email [EMAIL_1].",
-    );
-    expect(tryIt).toContain(
-      "you see:    I reviewed your statement. It referenced 3 redacted value(s): $482.10, 4242 4242 4242 4242, maria@example.com.",
-    );
-    expect(tryIt).toMatch(/name is not caught/i);
-    expect(tryIt).toContain("(docs/assets/demo.png)");
-    expect(existsSync(join(root, "docs/assets/demo.png"))).toBe(true);
-  });
-
-  it("says which published version the example was run against", () => {
-    expect(section("## Try it")).toContain(`version ${pkg.version}`);
+    expect(fenced(tryIt, "text")).toContain("will send:  Maria Lopez asked:");
+    expect(tryIt).toMatch(/the name was not/i);
   });
 
   it("states the honest limits", () => {
@@ -130,15 +117,20 @@ describe("README contract", () => {
     }
   });
 
-  it("links Getting started from Develop and runs the same check as CI", () => {
-    const develop = section("## Develop");
-    expect(develop).toContain("(docs/GETTING_STARTED.md)");
-    expect(develop).toContain("pnpm gate");
-    expect(existsSync(join(root, "docs/GETTING_STARTED.md"))).toBe(true);
-  });
-
-  it("says MIT under License", () => {
-    expect(section("## License")).toMatch(/\bMIT\b/);
+  it("links every doc under Learn more", () => {
+    const more = section("## Learn more");
+    for (const doc of [
+      "docs/API.md",
+      "docs/DETECTION.md",
+      "docs/ARCHITECTURE.md",
+      "docs/QUICKSTART.md",
+      "docs/GETTING_STARTED.md",
+      "SECURITY.md",
+      "CHANGELOG.md",
+      "LICENSE",
+    ]) {
+      expect(more, doc).toContain(`](${doc})`);
+    }
   });
 
   it("uses no internal jargon or hype in its prose", () => {
@@ -159,5 +151,34 @@ describe("README contract", () => {
       const path = target.split("#")[0] ?? "";
       expect(existsSync(join(root, path)), target).toBe(true);
     }
+  });
+});
+
+describe("the README example is real", () => {
+  const tryIt = section("## Try it");
+  const example = join(root, "examples/try.mjs");
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("quotes examples/try.mjs exactly", () => {
+    expect(fenced(tryIt, "js")).toBe(readFileSync(example, "utf8"));
+  });
+
+  it("pastes exactly what examples/try.mjs prints", async () => {
+    const printed: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+      printed.push(args.join(" "));
+    });
+    await import(/* @vite-ignore */ pathToFileURL(example).href);
+    expect(fenced(tryIt, "text")).toBe(`${printed.join("\n")}\n`);
+  });
+});
+
+describe("docs/API.md", () => {
+  it("says which published version its examples were run against", () => {
+    const api = readFileSync(join(root, "docs/API.md"), "utf8");
+    expect(api).toContain(`version ${pkg.version}`);
   });
 });

@@ -1,6 +1,24 @@
 # Using the library
 
-The full API, with runnable examples: the four-step loop, the compile-time check, signed receipts, calling a real model, every export, and every setting. All examples were run against the published npm package, version 0.3.0 under its old name `@edgeproc/privacy-core`; version 0.3.2 is the current release under `@gainratio/privacy-core`. Back to the [README](../README.md).
+This page shows how to use each part of the library, with code you can copy: hide
+private values and put them back, call a real AI, and keep a signed record of what was
+sent. At the end is a list of every function and setting. New here? Try the example in
+the [README](../README.md) first.
+
+The examples were last run on 2027-01-01 against version 0.3.2 from npm.
+
+## Install
+
+```bash
+npm install @gainratio/privacy-core     # or: pnpm add / yarn add
+```
+
+It works in Node 22.13 or newer, and in the browser with any modern bundler. The browser
+tests run in Chromium. It is ES modules only, so use `import`, not `require`. It brings
+one other package with it, [`@gainratio/avow`](https://www.npmjs.com/package/@gainratio/avow),
+which signs the optional [receipts](#receipts-a-record-of-what-was-allowed-and-what-was-blocked).
+
+Before version 0.3.1 the package was called `@edgeproc/privacy-core`.
 
 ## The full loop, step by step
 
