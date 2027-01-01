@@ -8,6 +8,7 @@ import {
   redactForEgress,
   rehydrate,
   UnapprovedPayloadError,
+  UnresolvedPlaceholderError,
   Vault,
 } from "../src/index.js";
 
@@ -59,10 +60,24 @@ const fenced = (body: string, lang: string): string => {
 
 const SECTION_ORDER = [
   "## Try it",
+  "## What it finds",
   "## When to use it",
   "## What it does not do",
   "## Learn more",
 ];
+
+/** What the README says it finds, and a piece of text that must come out hidden. */
+const FINDS = [
+  [/card numbers/, "4242 4242 4242 4242"],
+  [/email addresses/, "maria@example.com"],
+  [/US phone/, "(415) 555-0132"],
+  [/Social Security numbers/, "123-45-6789"],
+  [/IBANs/, "GB82 WEST 1234 5698 7654 32"],
+  [/"Account number:"/, "Account number: 000123456789"],
+  [/"Routing number:"/, "Routing number: 021000021"],
+  [/dollar amounts/, "$482.10"],
+  [/dates like 01\/14\/2026/, "01/14/2026"],
+] as const;
 
 const BANNED = [
   /\bnorthstar\b/i,
@@ -114,6 +129,36 @@ describe("README contract", () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 
+  it("says before anything else that names and street addresses are still sent", async () => {
+    const opening = readme.slice(0, at("## Try it"));
+    expect(opening).toMatch(/Names and street\s+addresses still get sent/);
+    const typed = "Maria Lopez, 12 Main Street, Springfield";
+    const { redactedText } = await redactForEgress(typed, new Vault());
+    expect(redactedText).toBe(typed);
+  });
+
+  it.each(FINDS)("finds %s, as it says", async (claim, typed) => {
+    expect(section("## What it finds")).toMatch(claim);
+    const { redactedText } = await redactForEgress(typed, new Vault());
+    expect(redactedText).toMatch(/\[[A-Z]+_1\]$/);
+    expect(redactedText).not.toMatch(/\d{2}|maria/);
+  });
+
+  it("says what hiding amounts and dates costs", () => {
+    expect(section("## What it finds")).toMatch(/can't\s+total\s+a\s+bill/);
+  });
+
+  it("is right about what happens when the AI changes a label", async () => {
+    const tryIt = section("## Try it");
+    const vault = new Vault();
+    await redactForEgress("4242 4242 4242 4242", vault);
+    const answer = (label: string) => rehydrate(label, vault, vault.ref);
+    expect(tryIt).toContain("`[CARD 1]`");
+    expect(answer("[CARD 1]")).toBe("[CARD 1]");
+    expect(tryIt).toContain("`[CARD_9]`");
+    expect(() => answer("[CARD_9]")).toThrow(UnresolvedPlaceholderError);
+  });
+
   it("says outright that the example's name is not hidden", () => {
     const tryIt = section("## Try it");
     expect(fenced(tryIt, "text")).toContain("will send:  Maria Lopez asked:");
@@ -121,16 +166,14 @@ describe("README contract", () => {
   });
 
   it("says that asking the person is the app's job, not the library's", () => {
-    expect(section("## Try it")).toMatch(/can't tell\s+whether anyone/);
+    expect(section("## Try it")).toMatch(/can't tell whether\s+anyone/);
   });
 
   it("states the honest limits", () => {
     const limits = section("## What it does not do");
     for (const fact of [
-      /names/i,
-      /can't\s+add up amounts/,
+      /anonymous. Names stay/,
       /calls the AI\s+directly/,
-      /anonymous/i,
       /memory/i,
       /512 KiB/,
     ]) {
@@ -139,8 +182,8 @@ describe("README contract", () => {
   });
 
   it("owns up to the few names and shops that are built in for the demo", () => {
-    expect(section("## What it does not do")).toMatch(
-      /A few names and\s+shops are built in/,
+    expect(section("## What it finds")).toMatch(
+      /A few names\s+and\s+shops\s+are\s+built\s+in/,
     );
     // "A few" has to stay true. A real name list needs new words in the README.
     expect(NAMES.length).toBeLessThanOrEqual(10);

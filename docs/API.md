@@ -22,8 +22,8 @@ Before version 0.3.1 the package was called `@edgeproc/privacy-core`.
 
 ## The full loop, step by step
 
-This is the README's example again, with a log that shows each step. You need
-[Node](https://nodejs.org) 22.13 or newer, and no API key or account. Save this as
+This is a longer version of the README's example, with a log that shows each step. You
+need [Node](https://nodejs.org) 22.13 or newer, and no API key or account. Save this as
 `example.mjs` in an empty folder:
 
 ```js
@@ -46,7 +46,7 @@ const log = (entry) => console.log("[log]", entry.kind, entry.placeholders);
 const pending = await redactForEgress(statement, vault, log);
 console.log("will send:", pending.redactedText);
 
-// 2. Someone reads the line above and says yes. Only now can it be sent.
+// 2. In a real app, wait for a click here. Only now can it be sent.
 const payload = approve(pending, log);
 
 // 3. Send it. NoLLMProvider is a stand-in that works offline.
@@ -214,7 +214,7 @@ Receipts give you tamper-evidence after the fact, not a trustworthy host.
 
 ## Calling a real model
 
-`NoLLMProvider`, used in the examples above, only pretends to be an AI. To use a real
+`NoLLMProvider`, used in the examples here, only pretends to be an AI. To use a real
 one, put one of these in its place. The rest of your code stays the same.
 
 ### Your own call
@@ -270,7 +270,7 @@ it must reuse the labels. If your app is about something else, write your own ca
 
 - If it makes one up, such as `[CARD_9]`, `rehydrate` throws an
   `UnresolvedPlaceholderError`. You never get somebody else's number.
-- If it writes one differently, such as "card 1", nothing is put back, and the person
+- If it writes one differently, such as `[CARD 1]`, nothing is put back, and the person
   reads the AI's words as they are.
 
 Both calls above are run by this repo's tests with a stand-in for the AI. They have not
@@ -364,7 +364,7 @@ The library reads no environment variables; your code passes every setting in.
 | `timeoutMs` | `OpenRouterConfig` / `ProviderConfig` | `30000` | end-to-end request deadline |
 | `maxResponseBytes` | `OpenRouterConfig` / `ProviderConfig` | `1048576` (1 MiB) | largest reply accepted |
 | `allowOffline` | `ProviderConfig` | `false` | lets `makeProvider` fall back to the offline echo when no key is set |
-| `MAX_REDACTION_INPUT_BYTES` | constant | 512 KiB | input budget; larger input is refused |
+| `MAX_REDACTION_INPUT_BYTES` | constant | 512 KiB | the most text it takes at once. Larger text is refused, so split it between paragraphs |
 
 The demo app reads `OPENROUTER_API_KEY` and `VITE_USE_OPENROUTER=1` from `examples/demo/.env`
 (copy `.env.example`). Secrets are never committed.

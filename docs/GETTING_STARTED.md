@@ -45,10 +45,12 @@ Success for `pnpm test` looks like this at the end:
 
 ```text
  Test Files  31 passed (31)
-      Tests  274 passed (274)
+      Tests  286 passed (286)
 ...
-Functions    : 100% ( 55/55 )
-Lines        : 100% ( 294/294 )
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |     100 |      100 |     100 |     100 |
 ```
 
 To see the library working in a browser:
@@ -132,7 +134,7 @@ Test first.
 
 5. Update [What it recognizes](DETECTION.md) so the docs match, add a line to
    `CHANGELOG.md`, run `pnpm lint:fix`, then `pnpm gate` again. We did exactly these
-   steps on a fresh clone: 275 tests passed.
+   steps on a fresh clone: 287 tests passed.
 
 Changes that do not touch the rules (a bug fix in `rehydrate`, a provider option)
 skip step 4.
