@@ -24,8 +24,8 @@ back. With no key set, the demo uses an offline stand-in for the AI
 
 ![The demo, step by step: the made-up statement, each value next to its label, the text that will be sent, and the answer with the real values put back](assets/live-demo.gif)
 
-The demo hides the name Ada Lovelace and the shops, because three names and five shops
-are built in for it. It won't hide the names in your own text. Paste some and see.
+The demo hides the name Ada Lovelace and the shops, because a few names and shops are
+built in for it. It won't hide the names in your own text. Paste some and see.
 
 Reviewing that middle pane is not decoration: it is how anything outside the
 coverage table gets caught.

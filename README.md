@@ -94,8 +94,8 @@ from the AI. Use something else if you need:
 
 ## What it does not do
 
-- It does not find names, addresses or anything else in plain words. (Three names and
-  five shops are built in for the demo.) It finds cards, emails, US phone and Social
+- It does not find names, addresses or anything else in plain words. (A few names and
+  shops are built in for the demo.) It finds cards, emails, US phone and Social
   Security numbers, international bank account numbers (IBANs), dollar amounts, US
   dates, and numbers written after "Account number:" or "Routing number:".
   [See the exact list](docs/DETECTION.md).

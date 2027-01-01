@@ -138,11 +138,13 @@ describe("README contract", () => {
     }
   });
 
-  it("owns up to the names and shops that are built in for the demo", () => {
-    expect([NAMES.length, MERCHANTS.length]).toEqual([3, 5]);
+  it("owns up to the few names and shops that are built in for the demo", () => {
     expect(section("## What it does not do")).toMatch(
-      /Three names and\s+five shops are built in/,
+      /A few names and\s+shops are built in/,
     );
+    // "A few" has to stay true. A real name list needs new words in the README.
+    expect(NAMES.length).toBeLessThanOrEqual(10);
+    expect(MERCHANTS.length).toBeLessThanOrEqual(10);
   });
 
   it("links every doc under Learn more", () => {
