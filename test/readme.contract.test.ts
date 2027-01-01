@@ -5,10 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MERCHANTS, NAMES } from "../src/detect/patterns.js";
 import {
   approve,
+  guardedProvider,
   redactForEgress,
   rehydrate,
   UnapprovedPayloadError,
   UnresolvedPlaceholderError,
+  unsafeBypass,
   Vault,
 } from "../src/index.js";
 
@@ -21,6 +23,7 @@ import {
  */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const readme = readFileSync(join(root, "README.md"), "utf8");
+const api = readFileSync(join(root, "docs/API.md"), "utf8");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
   description: string;
   version: string;
@@ -73,11 +76,25 @@ const FINDS = [
   [/US phone/, "(415) 555-0132"],
   [/Social Security numbers/, "123-45-6789"],
   [/IBANs/, "GB82 WEST 1234 5698 7654 32"],
-  [/"Account number:"/, "Account number: 000123456789"],
-  [/"Routing number:"/, "Routing number: 021000021"],
-  [/dollar amounts/, "$482.10"],
-  [/dates like 01\/14\/2026/, "01/14/2026"],
+  [/`Account number:`/, "Account number: 000123456789"],
+  [/`Routing number:`/, "Routing number: 021000021"],
+  [/amounts\s+like\s+`\$1,482\.10`/, "$1,482.10"],
+  [/dates\s+like\s+`01\/14\/2026`/, "01/14/2026"],
 ] as const;
+
+/**
+ * What the first screen warns about. When the library learns to hide one of these, this
+ * goes red. Keep the warning until the version that hides it is on npm.
+ */
+const STILL_SENT = [
+  "$1500",
+  "Account Number: 000123456789",
+  "+14155550132",
+] as const;
+
+/** What the library makes of a piece of text before it can be sent. */
+const sentAs = async (typed: string): Promise<string> =>
+  (await redactForEgress(typed, new Vault())).redactedText;
 
 const BANNED = [
   /\bnorthstar\b/i,
@@ -131,32 +148,76 @@ describe("README contract", () => {
 
   it("says before anything else that names and street addresses are still sent", async () => {
     const opening = readme.slice(0, at("## Try it"));
-    expect(opening).toMatch(/Names and street\s+addresses still get sent/);
+    expect(opening).toMatch(
+      /Names\s+and\s+street\s+addresses\s+still\s+get\s+sent/,
+    );
     const typed = "Maria Lopez, 12 Main Street, Springfield";
-    const { redactedText } = await redactForEgress(typed, new Vault());
-    expect(redactedText).toBe(typed);
+    expect(await sentAs(typed)).toBe(typed);
+  });
+
+  it.each(STILL_SENT)(
+    "warns before anything else that %s is still sent",
+    async (typed) => {
+      const opening = readme.slice(0, at("## Try it"));
+      expect(opening).toContain(`\`${typed}\``);
+      expect(opening).toMatch(new RegExp(`[Vv]ersion\\s+${pkg.version}\\s`));
+      expect(await sentAs(typed)).toBe(typed);
+    },
+  );
+
+  it("is right that the same amount with a comma and cents is hidden", async () => {
+    expect(readme.slice(0, at("## Try it"))).toContain("`$1,500.00`");
+    expect(await sentAs("$1,500.00")).toBe("[AMOUNT_1]");
   });
 
   it.each(FINDS)("finds %s, as it says", async (claim, typed) => {
     expect(section("## What it finds")).toMatch(claim);
-    const { redactedText } = await redactForEgress(typed, new Vault());
-    expect(redactedText).toMatch(/\[[A-Z]+_1\]$/);
-    expect(redactedText).not.toMatch(/\d{2}|maria/);
+    const sent = await sentAs(typed);
+    expect(sent).toMatch(/\[[A-Z]+_1\]$/);
+    expect(sent).not.toMatch(/\d{2}|maria/);
+  });
+
+  it("says that account numbers, amounts and dates must be written exactly that way", () => {
+    expect(section("## What it finds")).toMatch(/exactly\s+that\s+way/);
   });
 
   it("says what hiding amounts and dates costs", () => {
     expect(section("## What it finds")).toMatch(/can't\s+total\s+a\s+bill/);
   });
 
-  it("is right about what happens when the AI changes a label", async () => {
+  it("is right about what happens when the AI gets a label wrong", async () => {
     const tryIt = section("## Try it");
     const vault = new Vault();
-    await redactForEgress("4242 4242 4242 4242", vault);
-    const answer = (label: string) => rehydrate(label, vault, vault.ref);
+    await redactForEgress(
+      "Maria pays with 4242 4242 4242 4242, Joe with 5555 5555 5555 4444",
+      vault,
+    );
+    const mariasCard = (label: string) => rehydrate(label, vault, vault.ref);
     expect(tryIt).toContain("`[CARD 1]`");
-    expect(answer("[CARD 1]")).toBe("[CARD 1]");
+    expect(mariasCard("[CARD 1]")).toBe("[CARD 1]");
     expect(tryIt).toContain("`[CARD_9]`");
-    expect(() => answer("[CARD_9]")).toThrow(UnresolvedPlaceholderError);
+    expect(() => mariasCard("[CARD_9]")).toThrow(UnresolvedPlaceholderError);
+    for (const page of [tryIt, api]) {
+      expect(page.replace(/\s+/g, " ")).toContain(
+        "If it mixes up two real labels, the wrong person's number is put back and nothing warns you.",
+      );
+    }
+    expect(mariasCard("[CARD_2]")).toBe("5555 5555 5555 4444");
+  });
+
+  it("names the one call that sends text nobody approved", async () => {
+    expect(section("## Try it")).toMatch(
+      /never\s+approved,\s+unless\s+your\s+code\s+calls\s+`unsafeBypass`/,
+    );
+    const raw = "4242 4242 4242 4242";
+    const ai = guardedProvider({ complete: async (payload) => payload });
+    await expect(
+      ai.complete({ redactedText: raw, vaultRef: { id: "x" } } as never),
+    ).rejects.toThrow(UnapprovedPayloadError);
+    const { redactedText } = await ai.complete(
+      unsafeBypass(raw, "shows what it does", () => {}),
+    );
+    expect(redactedText).toBe(raw);
   });
 
   it("says outright that the example's name is not hidden", () => {
@@ -183,7 +244,7 @@ describe("README contract", () => {
 
   it("owns up to the few names and shops that are built in for the demo", () => {
     expect(section("## What it finds")).toMatch(
-      /A few names\s+and\s+shops\s+are\s+built\s+in/,
+      /a\s+few\s+names\s+and\s+shops\s+built\s+in/,
     );
     // "A few" has to stay true. A real name list needs new words in the README.
     expect(NAMES.length).toBeLessThanOrEqual(10);
@@ -249,9 +310,53 @@ describe("the README example is real", () => {
   });
 });
 
-describe("docs/API.md", () => {
-  const api = readFileSync(join(root, "docs/API.md"), "utf8");
+describe("docs/DETECTION.md", () => {
+  const page = readFileSync(join(root, "docs/DETECTION.md"), "utf8");
 
+  /** The examples in one column of the table, each in backticks. */
+  const column = (index: number): string[] =>
+    page
+      .split("\n")
+      .filter((line) => line.startsWith("| ") && line.includes("`"))
+      .flatMap((row) => [
+        ...(row.split("|")[index] ?? "").matchAll(/`([^`]+)`/g),
+      ])
+      .map(([, example]) => example ?? "");
+
+  /** The ones only partly hidden, written as "`this` goes out as `that`". */
+  const partly = [
+    ...page.matchAll(/`([^`]+)`\s+goes\s+out\s+as\s+`([^`]+)`/g),
+  ].map(([, typed, sent]) => [typed ?? "", sent ?? ""] as const);
+
+  it("has examples to check", () => {
+    expect(column(2).length).toBeGreaterThan(20);
+    expect(column(3).length).toBeGreaterThan(20);
+    expect(partly.length).toBeGreaterThan(2);
+  });
+
+  it("warns about everything the README's first screen does", () => {
+    expect(column(3)).toEqual(expect.arrayContaining([...STILL_SENT]));
+  });
+
+  it.each(column(2))("%s is hidden, as the table says", async (typed) => {
+    expect(await sentAs(typed)).toMatch(
+      /^(?:(?:Account|Routing) number: )?\[[A-Z]+_1\]$/,
+    );
+  });
+
+  it.each(column(3))(
+    "%s is sent as it is, as the table says",
+    async (typed) => {
+      expect(await sentAs(typed)).toBe(typed);
+    },
+  );
+
+  it.each(partly)("%s goes out as %s", async (typed, sent) => {
+    expect(await sentAs(typed)).toBe(sent);
+  });
+});
+
+describe("docs/API.md", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });

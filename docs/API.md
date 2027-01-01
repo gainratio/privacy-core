@@ -15,8 +15,9 @@ npm install @gainratio/privacy-core     # or: pnpm add / yarn add
 
 It works in Node 22.13 or newer, and in the browser with any modern bundler. The browser
 tests run in Chromium. It is ES modules only, so use `import`, not `require`. It brings
-one other package with it, [`@gainratio/avow`](https://www.npmjs.com/package/@gainratio/avow),
-which signs the optional [receipts](#receipts-a-record-of-what-was-allowed-and-what-was-blocked).
+three packages with it: [`@gainratio/avow`](https://www.npmjs.com/package/@gainratio/avow),
+which signs the optional [receipts](#receipts-a-record-of-what-was-allowed-and-what-was-blocked),
+and the two that avow needs, `@noble/ed25519` and `canonicalize`.
 
 Before version 0.3.1 the package was called `@edgeproc/privacy-core`.
 
@@ -269,9 +270,12 @@ it must reuse the labels. If your app is about something else, write your own ca
 ### If the AI gets a label wrong
 
 - If it makes one up, such as `[CARD_9]`, `rehydrate` throws an
-  `UnresolvedPlaceholderError`. You never get somebody else's number.
+  `UnresolvedPlaceholderError`.
 - If it writes one differently, such as `[CARD 1]`, nothing is put back, and the person
   reads the AI's words as they are.
+- If it mixes up two real labels, the wrong person's number is put back and nothing warns
+  you. Use a new `Vault` for each person. Then a wrong label can only bring back something
+  from that person's own text.
 
 Both calls above are run by this repo's tests with a stand-in for the AI. They have not
 been run against a paid AI service.
@@ -286,8 +290,10 @@ pnpm install && pnpm demo   # then open http://localhost:5173
 
 ![The demo: pasted text at the top, then the exact text that will be sent, then the answer with the real values put back.](assets/demo.png)
 
-Nothing is sent until you click **Approve & send**. Open your browser's network tab and
-watch the request: every value the library recognized goes out as a label.
+Nothing is sent until you click **Approve & send**. Without an API key nothing is sent even
+then, because the demo writes the answer itself. With [a key set](QUICKSTART.md#call-a-real-model),
+open your browser's network tab and watch the request: every value the library recognized
+goes out as a label.
 
 `pnpm test:e2e` checks the same thing without you. It drives the demo in Chromium, catches
 the request, and fails if any private value in the demo's text is in it.

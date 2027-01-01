@@ -45,7 +45,7 @@ Success for `pnpm test` looks like this at the end:
 
 ```text
  Test Files  31 passed (31)
-      Tests  286 passed (286)
+      Tests  376 passed (376)
 ...
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
@@ -87,7 +87,7 @@ pass in CI.
 | `src/egress.ts` | `approve()`, `guardedProvider()` and the typed payload that providers require. |
 | `src/egressReceipt.ts` | Optional signed receipts, and `DETECTOR_VERSION`. |
 | `src/providers/` | `NoLLMProvider` (offline echo), `OpenRouterProvider`, `makeProvider`. |
-| `test/` | Vitest unit tests. `detector-completeness.test.ts` checks every listed format at the network boundary. |
+| `test/` | Vitest unit tests. `detector-completeness.test.ts` sends twelve common formats and checks what reaches the network. `readme.contract.test.ts` runs the examples in the README and in [DETECTION.md](DETECTION.md). |
 | `e2e/` | Playwright tests that drive the demo and fail if a real value appears in the outgoing request. |
 | `examples/try.mjs` | The README example. A test runs it and compares the output with the README. |
 | `examples/demo/` | The Vite browser demo. It uses only the public API. |
@@ -130,11 +130,11 @@ Test first.
    - bump `DETECTOR_VERSION` in `src/egressReceipt.ts` (for example `"3"` to `"4"`),
    - add the new fingerprint the test printed under a new key in `RULESET_GOLDENS`
      (never edit an old one),
-   - update the two assertions in that file that pin the current version.
+   - update the three assertions in that file that expect the current version.
 
-5. Update [What it recognizes](DETECTION.md) so the docs match, add a line to
-   `CHANGELOG.md`, run `pnpm lint:fix`, then `pnpm gate` again. We did exactly these
-   steps on a fresh clone: 287 tests passed.
+5. Add `Target` to the shops in the table in [DETECTION.md](DETECTION.md) (a test runs
+   the examples there), and a line to `CHANGELOG.md`. Run `pnpm lint:fix`, then `pnpm gate`
+   again. We did exactly these steps on a fresh clone: 378 tests passed.
 
 Changes that do not touch the rules (a bug fix in `rehydrate`, a provider option)
 skip step 4.

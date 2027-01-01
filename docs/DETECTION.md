@@ -1,31 +1,87 @@
-# What it recognizes
+# What it finds, and what it misses
 
-This page lists every kind of private value the library finds, and the ones it misses.
-If something is not under "Recognized", the library will not hide it, and the person who
-reads the text before it is sent has to catch it. Back to the [README](../README.md).
+This page lists the private values the library hides, and how they have to be written. If
+yours isn't under "Hidden", don't count on it: the person who reads the text before it is
+sent has to catch it. Back to the [README](../README.md).
 
-| Type | Recognized | Not recognized |
+It describes version 0.3.2. A test runs every example in the table.
+
+| Value | Hidden | Sent as it is |
 | --- | --- | --- |
-| `EMAIL` | any script, on both sides of the `@` — `ada@example.com`, `josé.álvarez@example.com`, `kontakt@münchen-bank.example` | a domain with no dot (`user@localhost`) |
-| `SSN` | `123-45-6789`, `123 45 6789`, and the same shape with any **one** consistent separator — a dot (`123.45.6789`), any whitespace (NBSP included) or any Unicode dash (en/em dash, hyphen, minus) — with **any** digits, so ITINs (`912-70-1234`) and never-issued `666-…`/`000-…`/`…-00-…` values are redacted too; unseparated `123456789` only when it passes the SSA issuance rules (area not `000`/`666`/`9xx`, group not `00`, serial not `0000`) | an unseparated 9-digit run that could never have been issued — which is how routing numbers stay routing numbers; mixed separators (`123-45.6789`) |
-| `PHONE` | US/NANP with `-`, `.` or space separators, optional parentheses, optional `+1`: `(415) 555-0132`, `+1(415) 555-0132`, `(415)`+tab/newline/NBSP+`555-0132`, `415-555-0132`, `212.555.0187`, `+1 646 555 0143` — also when glued to an extension (`415-555-0132x12` redacts the number). A parenthesized area code takes any digits; without parentheses, area and exchange must start `2`–`9` | an unformatted `4155550132`, a 7-digit local number, non-NANP international, an unparenthesized number whose area or exchange starts `0`/`1` (`123-456-7890`) |
-| `CARD` | 13–19 digits with an optional space or hyphen between any two, **Luhn-valid** — every layout: `4111 1111 1111 1111`, `4111-1111-1111-1111`, unseparated, Amex `3782 822463 10005`, mixed separators, 8-8, 4-12, 6-13 and so on. The printed layouts (4-digit groups, Amex/Diners 4-6-5/4-6-4, unseparated) are also found after another digit group (`#2 4111 …`, a phone's last four) and before more digits (`4111 1111 1111 1111 12/27`, via a shorter retry) | runs that fail Luhn (deliberately — they are not card numbers); a card fused into a longer digit run with no separator; an irregular layout (8-8, 4-12, …) followed directly by more digits; other separators (dot, NBSP) |
-| `IBAN` | grouped or compact, **mod-97-valid** — including when an uppercase word follows (`GB82 WEST … 32 ABCD`), by a mod-97 retry at the country's registered length (or any length for a country outside the ISO 13616 registry); groups may be separated by any whitespace | other bank identifiers (SWIFT/BIC, UK sort codes) |
-| `ROUTING` | `Routing number: 021000021` — the English label is required | a bare routing number, which is not distinguishable from any other 9-digit run |
-| `ACCOUNT` | `Account number: 000123456789` — 6 to 17 digits; the English label is required | a bare account number; a labelled one of 5 digits or fewer (indistinguishable from a year or amount elsewhere in the text) |
-| `AMOUNT` | `$1,482.10` | other currencies |
-| `DATE` | `01/14/2026` | every other date format |
-| `NAME` | three demo names (`Ada Lovelace`, `Grace Hopper`, `Alan Turing`) | **every other name** — general name detection is not shipped |
-| `MERCHANT` | five demo merchants (Whole Foods, Starbucks, Amazon, Walmart, Costco) | every other merchant |
+| Card number | `4111 1111 1111 1111`, `4111-1111-1111-1111`, `4111111111111111`, `3782 822463 10005`, `41111111 11111111` | `Visa4111111111111111`, `4111.1111.1111.1111`, `4111/1111/1111/1111` |
+| Email address | `ada@example.com`, `josé.álvarez@example.com`, `kontakt@münchen-bank.example` | `ada@localhost`, `ada (at) example.com` |
+| Social Security number | `123-45-6789`, `123 45 6789`, `123.45.6789`, `123456789`, `912-70-1234` | `SSN123-45-6789`, `123-45.6789`, `912701234` |
+| US phone number | `(415) 555-0132`, `(415)555-0132`, `415-555-0132`, `415.555.0132`, `415 555 0132`, `+1 415 555 0132` | `+14155550132`, `4155550132`, `(415) 5550132`, `415-5550132`, `555-0132`, `123-456-7890`, `+44 20 7946 0958` |
+| International bank account number (IBAN) | `GB82 WEST 1234 5698 7654 32`, `GB82WEST12345698765432` | `gb82west12345698765432`, `GB82-WEST-1234-5698-7654-32` |
+| Account number | `Account number: 000123456789` | `Account Number: 000123456789`, `account number: 000123456789`, `Account number 000123456789`, `Account number: 0001 2345 6789`, `Account number: 12345`, `Acct: 000123456789`, `000123456789` |
+| Routing number | `Routing number: 021000021` | `Routing Number: 021000021`, `routing number: 021000021`, `021000021` |
+| Amount | `$1,482.10`, `$482.10`, `$1,482`, `$45` | `$1500`, `$1482.10`, `$85K`, `€50`, `1,482.10` |
+| Date | `01/14/2026`, `14/01/2026` | `1/14/2026`, `01/14/26`, `2026-01-14`, `January 14, 2026` |
+| Person's name | `Ada Lovelace`, `Grace Hopper`, `Alan Turing` | `Maria Lopez`, and every other name |
+| Shop | `Whole Foods`, `Starbucks`, `Amazon`, `Walmart`, `Costco` | `Corner Bakery`, and every other shop |
+| Anything else | nothing | `12 Main Street, Springfield`, and all other words and numbers |
 
-The **Recognized** column is proved at the wire, not at the detector:
-[`test/detector-completeness.test.ts`](../test/detector-completeness.test.ts) drives
-each format through the real send path and fails if the value — or an
-identifying fragment of it — reaches the network. The limits that are easiest to
-widen by accident (`4155550132`, phone-shaped reference numbers, 9-digit runs
-that are not issuable SSNs) are pinned as tests too, so quietly broadening a rule
-turns them red. The floor is pinned the other way as well:
-[`test/v022-recall-floor.test.ts`](../test/v022-recall-floor.test.ts) carries a
-frozen copy of the v0.2.2 recognizers and fails if anything they redacted stops
-being redacted, so a release cannot quietly narrow detection either.
+## Partly hidden
 
+The library can cut a value in the middle. A piece of it is then still sent:
+
+- `sean.o'brien@example.com` goes out as `sean.o'[EMAIL_1]`
+- `Account number: 000123-456789` goes out as `Account number: [ACCOUNT_1]-456789`
+- `$1.5 million` goes out as `[AMOUNT_1].5 million`
+
+The same number written in two ways is hidden only where it is written in a way from the
+table:
+
+- `Card 4242 4242 4242 4242, again 4242.4242.4242.4242` goes out as
+  `Card [CARD_1], again 4242.4242.4242.4242`
+
+Expiry dates and extensions stay:
+
+- `4111 1111 1111 1111 12/27` goes out as `[CARD_1] 12/27`
+- `415-555-0132x12` goes out as `[PHONE_1]x12`
+
+## The exact rules
+
+- **Card numbers** have 13 to 19 digits, with at most one space or hyphen between any two.
+  They must pass the check that every real card number passes (the Luhn check), so a card
+  number with a typo is sent. In the usual groups, or with no gaps, a card is found even
+  with another number right before or after it. In unusual groups, such as
+  `4111 111111111111`, version 0.3.2 can miss it there. The code on GitHub already finds
+  it, but that isn't released yet.
+- **Email addresses** can use letters from any alphabet. The part after the `@` needs a
+  dot.
+- **Social Security numbers** can have any digits when they are written with separators, so
+  tax ID numbers (ITINs) are hidden too. The separator can be a hyphen, a dash, a dot or a
+  space, but the same one both times. Without separators, a number is hidden only if it
+  could be a real one: it doesn't start with 000, 666 or 9, and the other two parts are not
+  all zeros. A nine-digit number that is something else is hidden too if it fits.
+- **Phone numbers** have ten digits, with a space, dot or hyphen between the groups. After
+  a bracket it can be left out. `+1` in front is fine. Without brackets, the area code and
+  the three digits after it can't start with 0 or 1. Canada and other countries that share
+  +1 work the same way.
+- **IBANs** need capital letters, with or without spaces. The check digits must be right,
+  and so must the length for that country. If the country isn't in the official list of
+  IBANs, any length from 15 works. SWIFT codes and UK sort codes are sent.
+- **Account and routing numbers** are found only after `Account number:` or
+  `Routing number:`, spelled exactly like that. An account number has 6 to 17 digits and a
+  routing number has 9, with no gaps. A shorter account number could be a year or an
+  amount, so it is sent.
+- **Amounts** start with a dollar sign and have commas between the thousands. The cents can
+  be left out.
+- **Dates** are two digits, two digits and four digits, with slashes.
+- **Names and shops** are the three names and five shops in the table. They are there for
+  the demo. Finding other names isn't built yet.
+
+## How this is tested
+
+- [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) runs every example in
+  the table and under "Partly hidden".
+- [`test/detector-completeness.test.ts`](../test/detector-completeness.test.ts) sends
+  twelve common formats the way an app does, and fails if the value, or a piece that
+  identifies it, reaches the network. It also checks a few things that must not be hidden,
+  such as reference numbers that look like phone numbers.
+- The [browser test](QUICKSTART.md#prove-it-without-watching) does the same in Chromium
+  for every private value in the demo's bank statement. That covers amounts, dates, and
+  account and routing numbers too.
+- [`test/v022-recall-floor.test.ts`](../test/v022-recall-floor.test.ts) keeps a copy of
+  the rules from version 0.2.2, and fails if something they hid is no longer hidden.

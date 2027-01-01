@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Align `docs/API.md`, `docs/ARCHITECTURE.md`, `docs/GETTING_STARTED.md`, and `docs/architecture/index.html` with `v0.3.2`, current test counts, and the `gainratio/privacy-core` repository identity.
 - The README is shorter and starts with the problem. The detail moved to `docs/`, and a
   test now runs the README example.
+- The README and `docs/DETECTION.md` now list the ways of writing a value that 0.3.2 does
+  not hide, such as `$1500` and `+14155550132`. A test runs the examples in the table. The
+  browser test now also looks for the dates, shops and amounts in the demo's statement.
 
 ## [0.3.2] — 2026-10-04
 

@@ -27,11 +27,11 @@ back. With no key set, the demo uses an offline stand-in for the AI
 The demo hides the name Ada Lovelace and the shops, because a few names and shops are
 built in for it. It won't hide the names in your own text. Paste some and see.
 
-Reviewing that middle pane is not decoration: it is how anything outside the
-coverage table gets caught.
+Read the text in the middle before you click. That is how you catch what the library
+missed.
 
-Open the browser's network tab while you click. For the values it recognized, only
-the labels go out.
+With [a key set](#call-a-real-model), open the browser's network tab while you click. For
+the values it recognized, only the labels go out.
 
 **Stop the demo when you are done** (`Ctrl-C` in that terminal). It holds port
 5173, and the e2e suite reuses an already-running server on that port instead of
@@ -57,9 +57,9 @@ pnpm exec playwright install --with-deps chromium   # first time only
 pnpm test:e2e
 ```
 
-Drives the demo in real Chromium, intercepts the outbound request, and fails if
-any real value appears in it. The screenshot lands in the gitignored
-`test-results/`.
+This drives the demo in Chromium, catches the request, and fails if any private value from
+the made-up bank statement is in it. It saves a screenshot in `test-results/`, which git
+ignores.
 
 ## Run the full check suite
 
