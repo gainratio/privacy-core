@@ -212,8 +212,14 @@ const IN_OTHER_DIGITS = PASSED_OVER.replace(
   "\uff12\uff10\uff12\uff16",
 );
 
+/** Each word of the value also stands somewhere else, and there it is no copy. */
+const BEHIND_ITS_WORDS = PASSED_OVER.replace(
+  " \u00e9",
+  ", not in Jan, not 14 and not 2026: \u00e9",
+);
+
 describe("the guard underneath refuses what would still be sent", () => {
-  it.each([PASSED_OVER, IN_OTHER_DIGITS])(
+  it.each([PASSED_OVER, IN_OTHER_DIGITS, BEHIND_ITS_WORDS])(
     "refuses a text that still has a hidden value in it: %s",
     async (text) => {
       await expect(redactForEgress(text, new Vault())).rejects.toThrow(
