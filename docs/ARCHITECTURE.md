@@ -112,9 +112,9 @@ flowchart TD
   NER tier that would widen recall is a deferred, off-by-default adapter (see the
   roadmap below).
 - **Bounded redaction.** `redactForEgress` rejects inputs over
-  `MAX_REDACTION_INPUT_BYTES` (512 KiB UTF-8) before detector or vault work, so
-  a hostile paste cannot turn repeated residual checks into an unbounded client
-  resource cost.
+  `MAX_REDACTION_INPUT_BYTES` (512 KiB UTF-8) before detector or vault work, and the last
+  check reads the output once, however many values were hidden. So a hostile paste cannot
+  freeze the page.
 - **Bounded provider I/O.** `OpenRouterProvider` aborts requests after
   `DEFAULT_OPENROUTER_TIMEOUT_MS` (30 seconds) and streams responses through
   `DEFAULT_OPENROUTER_MAX_RESPONSE_BYTES` (1 MiB) before parsing JSON.
@@ -166,7 +166,7 @@ See [SECURITY.md](../SECURITY.md) for reporting a vulnerability.
 | Nothing v0.2.2 redacted stops being redacted | [`test/v022-recall-floor.test.ts`](../test/v022-recall-floor.test.ts) (a frozen copy of the v0.2.2 recognizers) |
 | Nothing the published 0.3.2 redacts stops being redacted | [`test/v032-recall-floor.test.ts`](../test/v032-recall-floor.test.ts) (that package itself, installed from npm, on 40,000 lines of random text) |
 | A raw string cannot reach a provider | [`test/brand-compile-proof.test.ts`](../test/brand-compile-proof.test.ts) and `pnpm build` |
-| Hostile input stays fast: 512 KiB of text built to slow down any of the rules is redacted in under 1.5 s of processor time (about half a second for the slowest, on a Mac with Node 24) | [`test/detection-regressions.test.ts`](../test/detection-regressions.test.ts), timed outside coverage instrumentation |
+| Large input stays fast: 512 KiB of daily prices, or of text built to slow down any of the rules, is redacted in under 1.5 s of processor time (about half a second for the slowest, on a Mac with Node 24) | [`test/detection-regressions.test.ts`](../test/detection-regressions.test.ts), timed outside coverage instrumentation |
 | The ways to write a value that the table calls hidden never reach the network, in a real browser | `pnpm test:e2e` pastes 252 made-up examples into the demo and compares the request with what may be sent |
 | Tables of ordinary numbers lose no more than with 0.3.2, with the exceptions the [detection page](DETECTION.md#hidden-by-mistake) names | [`test/ordinary-tables.test.ts`](../test/ordinary-tables.test.ts) (the same package, on 12,000 random tables) |
 | Every source line and branch is exercised | Vitest coverage thresholds pinned at 100% in `pnpm gate` |

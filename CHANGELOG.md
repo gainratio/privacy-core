@@ -57,12 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about a text it had found nothing in, also when there was a name and a home address in
   it. Now it says that names and street addresses aren't hidden. Its label from
   `makeProvider` is `a stand-in, not a real AI`.
-- **The residual-leak check scans each distinct value once.** `assertNoResidual`
-  compiled a boundary-aware regex and scanned the whole redacted output once per
-  detected span, so a 512 KiB amount-heavy paste (many spans, few distinct values)
-  did the same work repeatedly. It now dedupes span values first. Behaviour is
-  unchanged — the first standalone occurrence of any value still refuses the
-  payload — and the existing 512 KiB bounded-time regression stays green.
+- **The check behind `ResidualValueError` reads the text once.** 0.3.2 searched the text
+  again for every value it had hidden, with a regular expression made from that value. A
+  very long value was too much for that, and then stood in the message of a `SyntaxError`.
+  The new check refuses the same texts.
 
 ### Documentation
 

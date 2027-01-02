@@ -30,14 +30,28 @@ function leakedChars(text: string, value: string): string {
   return leaked;
 }
 
+/** `line(1)`, `line(2)` and so on, as many as fit into the 512 KiB that are accepted. */
+function full(line: (number: number) => string): string {
+  const lines: string[] = [];
+  let bytes = 0;
+  for (let i = 1; ; i++) {
+    bytes += Buffer.byteLength(line(i));
+    if (bytes > 512 * 1024) return lines.join("");
+    lines.push(line(i));
+  }
+}
+
+/** One full text for each piece: that piece, again and again. */
+const repeated = (pieces: readonly string[]) =>
+  Object.fromEntries(pieces.map((piece) => [piece, full(() => piece)]));
+
 /**
- * Best-of-three processor milliseconds for a whole redaction, per repeated `unit` at
- * `size` bytes, measured in a child Node process with no coverage
- * instrumentation (see test/support/redact-timing.mjs).
+ * Best-of-three processor milliseconds for a whole redaction of each text, by name,
+ * measured in a child Node process with no coverage instrumentation (see
+ * test/support/redact-timing.mjs).
  */
 function timeRedactUninstrumented(
-  size: number,
-  units: readonly string[],
+  texts: Readonly<Record<string, string>>,
   ceilingMs: number,
 ): Record<string, number> {
   const script = fileURLToPath(
@@ -52,13 +66,11 @@ function timeRedactUninstrumented(
       "--experimental-strip-types",
       "--disable-warning=ExperimentalWarning",
       script,
-      String(size),
-      JSON.stringify(units),
       String(ceilingMs),
     ],
     // A quadratic scan never finishes 512 KiB: this kills it. The limit that counts is in
     // processor time, so this one leaves room for a busy machine.
-    { encoding: "utf8", env, timeout: 110_000 },
+    { encoding: "utf8", env, input: JSON.stringify(texts), timeout: 110_000 },
   );
   expect(child.error?.message, "redaction timing child").toBeUndefined();
   expect(child.status, child.stderr).toBe(0);
@@ -540,8 +552,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     const email = ["1234-", "a.", "a.b@c.", "x@y.z "];
     const ceilingMs = 1500;
     const timings = timeRedactUninstrumented(
-      512 * 1024,
-      [...card, ...iban, ...email],
+      repeated([...card, ...iban, ...email]),
       ceilingMs,
     );
     for (const [unit, ms] of Object.entries(timings)) {
@@ -558,8 +569,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     const ceilingMs = 1500;
     const spaces = " ".repeat(2000);
     const timings = timeRedactUninstrumented(
-      512 * 1024,
-      [
+      repeated([
         // The card rule that takes any separators: a candidate at every digit.
         "1 ",
         "1-",
@@ -590,7 +600,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
         "\u0661 ",
         // A known number, and then text that nearly repeats it at every word.
         `Account number: 11111111111111112. ${"1 ".repeat(5000)}`,
-      ],
+      ]),
       ceilingMs,
     );
     for (const [unit, ms] of Object.entries(timings)) {
@@ -600,21 +610,32 @@ describe("the shorter-candidate retry stays sound and linear", () => {
 
   it("redacts 512 KiB of values that are all different in bounded time", () => {
     // The last check used to search the whole output once per different value: 53,000
-    // amounts took over 5 s. Now it only searches for a value whose words are left.
+    // amounts took over 5 s. Then it did that only for a value whose words also stand
+    // elsewhere. In a price list they do, and it was as slow as before.
     const ceilingMs = 1500;
+    const inArabicDigits = (number: number) =>
+      String(number).replace(/\d/g, (d) => String.fromCharCode(0x660 + +d));
+    const day = (number: number) =>
+      new Date(number * 86_400_000).toISOString().slice(0, 10);
+    const price = (number: number) => (900 + (number % 1100) * 1.01).toFixed(2);
     const timings = timeRedactUninstrumented(
-      512 * 1024,
-      [
-        "$#.10 ",
-        "u#@example.com ",
-        "Account number: 1000000# ",
-        // In Arabic digits, next to a Cyrillic word.
-        "\u0440\u0443\u0431 $\u0660 ",
-      ],
+      {
+        amounts: full((i) => `$${i}.10 `),
+        addresses: full((i) => `u${i}@example.com `),
+        "account numbers": full((i) => `Account number: 1000000${i} `),
+        "Arabic digits next to a Cyrillic word": full(
+          (i) => `\u0440\u0443\u0431 $${inArabicDigits(i)} `,
+        ),
+        "daily prices": full(
+          (i) => `${day(i)},${price(i)},${price(i * 7)},${price(i * 13)}\n`,
+        ),
+        "numbers with and without a dollar sign": full((i) => `${i} $${i}\n`),
+        "addresses with the same name": full((i) => `a a@x${i}.com\n`),
+      },
       ceilingMs,
     );
-    for (const [unit, ms] of Object.entries(timings)) {
-      expect(ms, JSON.stringify(unit)).toBeLessThan(ceilingMs);
+    for (const [name, ms] of Object.entries(timings)) {
+      expect(ms, name).toBeLessThan(ceilingMs);
     }
   }, 120_000);
 

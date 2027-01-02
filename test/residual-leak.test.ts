@@ -166,11 +166,16 @@ describe("a longer number that contains a private one is left alone", () => {
       "I paid $1500 for 1500 of them on 1/5/26, and sold 1526.",
       "I paid [AMOUNT_1] for 1500 of them on [DATE_1], and sold 1526.",
     ],
-    // With a 1 in front it would be the same phone number, but here the 1 counts.
     [
-      "1. 415-555-0132 and 2. 415-555-0199",
-      "1. [PHONE_1] and 2. [PHONE_2]",
+      "On Jan 14,     2026, and not in 2026 or on Jan 14,     20267.",
+      "On [DATE_1], and not in 2026 or on Jan 14,     20267.",
     ],
+    [
+      "On Jan 14,     2026, and not in Jan, Jan or xJan 14,     2026.",
+      "On [DATE_1], and not in Jan, Jan or xJan 14,     2026.",
+    ],
+    // With a 1 in front it would be the same phone number, but here the 1 counts.
+    ["1. 415-555-0132 and 2. 415-555-0199", "1. [PHONE_1] and 2. [PHONE_2]"],
     ["1) (415) 555-0132", "1) [PHONE_1]"],
   ])("%s", async (text, sendable) => {
     expect((await redact(text)).payload.redactedText).toBe(sendable);
@@ -206,6 +211,15 @@ describe("the guard underneath refuses what would still be sent", () => {
       );
     },
   );
+
+  // The search used to be a regular expression made from the value. This one was too
+  // large for that, and the error message had the whole value in it.
+  it("can look for a very long value", async () => {
+    const text = `${"0000 ".repeat(10_000)}code 0000`;
+    expect((await redact(text)).payload.redactedText).toBe(
+      "[CARD_1] code 0000",
+    );
+  });
 
   it("lets a text through with nothing left in it", async () => {
     const text = "Card 4242 4242 4242 4242 for Ada Lovelace at Whole Foods.";
