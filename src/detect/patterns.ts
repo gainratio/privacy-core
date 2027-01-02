@@ -344,14 +344,18 @@ function withCountry(value: number, match: string): boolean {
  * IBAN. English text in any case can look like one (`it26 people came to see us`),
  * so here the country has to be in the registry and its length has to be right
  * before mod-97 is even tried.
+ *
+ * The look at the first four characters is for Safari, which otherwise tries all 89
+ * countries at every word.
  */
+const IBAN_OF_ANY_COUNTRY = Object.entries(IBAN_LENGTHS)
+  .map(([country, length]) => {
+    const rest = length - 4; // the country's two letters and two check digits
+    return String.raw`${country}\d{2}(?:${GAP}{0,3}[A-Z0-9]){${rest}}`;
+  })
+  .join("|");
 const IBAN_ANY_STYLE_RE = new RegExp(
-  `(?:(?<![A-Z0-9])|(?<=IBAN))(?:${Object.entries(IBAN_LENGTHS)
-    .map(([country, length]) => {
-      const rest = length - 4; // the country's two letters and two check digits
-      return String.raw`${country}\d{2}(?:${GAP}{0,3}[A-Z0-9]){${rest}}`;
-    })
-    .join("|")})(?![A-Z0-9])`,
+  String.raw`(?=[A-Z]{2}\d{2})(?:(?<![A-Z0-9])|(?<=IBAN))(?:${IBAN_OF_ANY_COUNTRY})(?![A-Z0-9])`,
   "giu",
 );
 
