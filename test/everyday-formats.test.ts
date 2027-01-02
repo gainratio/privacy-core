@@ -119,6 +119,23 @@ describe("digits from any script", () => {
   });
 });
 
+describe("characters that nobody sees", () => {
+  it.each([
+    ["a zero-width space", "ada\u200b@example.com"],
+    ["a soft hyphen", "ada.love\u00adlace@example.com"],
+    ["one in the domain", "ada@example\u200b.com"],
+  ])("are part of an address: %s", async (_, address) => {
+    expect(await sent(`Write to ${address}.`)).toBe("Write to [EMAIL_1].");
+  });
+
+  it("stay where they are around a value", async () => {
+    // Phones put these around a number that is copied from the contacts.
+    expect(await sent("Call \u202a+1 (415) 555-0132\u202c.")).toBe(
+      "Call \u202a[PHONE_1]\u202c.",
+    );
+  });
+});
+
 describe("a backslash and a letter that are not a line break", () => {
   it("leave the word they begin a label", async () => {
     expect(await sent("C:\\routing number 021000021")).toBe(
@@ -203,9 +220,9 @@ describe("the count, before (0.3.2) and after", () => {
       // kind, lines, before, after
       ["ACCOUNT", 44, 1, 37],
       ["ROUTING", 16, 1, 16],
-      ["SSN", 37, 6, 31],
-      ["CARD", 45, 9, 39],
-      ["PHONE", 49, 5, 43],
+      ["SSN", 38, 6, 32],
+      ["CARD", 45, 9, 40],
+      ["PHONE", 50, 5, 44],
       ["AMOUNT", 44, 2, 39],
       ["DATE", 31, 2, 23],
       ["EMAIL", 25, 7, 20],

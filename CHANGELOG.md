@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - IBANs in small letters or with dashes.
   - Digits from any script, like `４１１１` and `٤١١١`, and every value right after a
     written-out `\n`, as JSON and logs have it.
+  - Numbers and email addresses with invisible characters in them, as some web pages have
+    them.
 
   This also hides more ordinary text, such as the dates in release notes.
   `docs/DETECTION.md` lists what is found, what is still missed, and what is hidden by

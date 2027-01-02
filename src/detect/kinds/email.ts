@@ -1,8 +1,11 @@
 import type { Rule } from "../rule.js";
 
-/** What the name and the domain of an address are made of, for use between `[` and `]`. */
-const EMAIL_NAME = String.raw`\p{L}\p{M}\p{N}_.+-`;
-const EMAIL_DOMAIN = String.raw`\p{L}\p{M}\p{N}_-`;
+/**
+ * What the name and the domain of an address are made of, for use between `[` and `]`.
+ * `\p{Cf}` is a character that nobody sees, such as a zero-width space.
+ */
+const EMAIL_NAME = String.raw`\p{L}\p{M}\p{N}\p{Cf}_.+-`;
+const EMAIL_DOMAIN = String.raw`\p{L}\p{M}\p{N}\p{Cf}_-`;
 
 /**
  * Email, Unicode-aware. `\w` is ASCII-only in JavaScript, so the previous

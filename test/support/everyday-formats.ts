@@ -112,6 +112,7 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "It is «123 -45 -6789».",
       "It is «123/45/6789».",
       "It is «123_45_6789».",
+      "It is «123-\u200b45-\u200b6789».", // zero-width spaces
       "It is «123-45-\n6789».",
       "It is «123-\n45-6789».",
       "ITIN: «912701234»",
@@ -148,6 +149,7 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Card: «4111\u00a01111\u00a01111\u00a01111»", // no-break spaces
       "Card: «4111_1111_1111_1111»",
       "Card: «4111\u00b71111\u00b71111\u00b71111»", // middle dots
+      "«4111\u200b1111\u200b1111\u200b1111»", // zero-width spaces
       "Amex: «3782.822463.10005»",
       // In any groups after a label
       "Card: «4111, 1111, 1111, 1111»",
@@ -182,6 +184,7 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Call «415 - 555 - 0132».",
       "Call «415\u2011555\u20110132».", // no-break hyphens
       "Call «415\u00a0555\u00a00132».", // no-break spaces
+      "Call «415-\u200b555-\u200b0132».", // zero-width spaces
       "Call me at «4155550132».",
       "Phone: «4155550132»",
       "Phone number: «14155550132»",
@@ -340,7 +343,6 @@ export const MISSED: ReadonlyArray<
   ["CARD", "It was:\n«4111  1111  1111  1111»", "so do rows of a table"],
   ["CARD", "Use «4111.1111 1111.1111».", "the gaps differ, and no label"],
   ["CARD", "«4111&nbsp;1111&nbsp;1111&nbsp;1111»", "web page code in between"],
-  ["CARD", "«4111\u200b1111\u200b1111\u200b1111»", "invisible characters, too"],
   ["SSN", "It is «912701234».", "without a label, only a number SSNs can have"],
   ["SSN", "It is «123-456789».", "without a label, it could be a part number"],
   ["SSN", "It is «123-45.6789».", "the gaps differ"],

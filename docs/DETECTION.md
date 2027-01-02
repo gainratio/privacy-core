@@ -141,7 +141,8 @@ tables and order numbers.
 - **Gaps.** From the next version: after a label or a `+`, and in an IBAN, up to three
   spaces, dots, dashes, slashes or underscores can stand between two groups, as in
   `Account number: 0001 - 2345 - 6789`. A full stop with a space behind it ends the number,
-  and so do spaces in front of an amount like `4,500.00`.
+  and so do spaces in front of an amount like `4,500.00`. Some web pages put invisible
+  characters into long numbers. They count as spaces, and an email address can have them too.
 - **Labels** of every kind can also be words in a table, like `Savings account 4500 3200` or
   `Phone 120 135 128`. So a number of up to seven digits, or one with spaces in it, is
   hidden only after a colon, `#`, `=`, "number", "no.", "is", `SSN`, `ITIN`, `Acct` or
@@ -163,8 +164,8 @@ tables and order numbers.
 
 - [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) runs every example in
   the table and in the lists above, against the published 0.3.2 and against this code.
-- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 309 made-up examples
-  with a private value in them. Version 0.3.2 hides 35 of them and this code hides 259. It
+- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 311 made-up examples
+  with a private value in them. Version 0.3.2 hides 35 of them and this code hides 262. It
   also has 137 ordinary lines. Version 0.3.2 takes something out of 10 and this code out of
   16.
 - [`test/ordinary-tables.test.ts`](../test/ordinary-tables.test.ts) makes 12,000 random
