@@ -284,10 +284,18 @@ describe("a card preceded by another digit group is still found", () => {
     });
   }
 
-  it("finds a mixed-separator card after a digit group", () => {
-    const text = "Order 7 4111 1111-1111 1111";
-    expect(leakedChars(text, "4111 1111-1111 1111")).toBe("");
-  });
+  it.each([
+    ["Order 7 ", "4111 1111-1111 1111"],
+    ["Order 7-", "4111 1111-1111 1111"],
+    ["Order 7 ", "41111111 11111111"],
+    ["Order 2026-", "41111111 11111111"],
+    ["Order 2026-", "100000000000009"], // 15 digits, as airline cards have
+  ])(
+    "finds a card in unusual groups after a digit group: %s%s",
+    (ref, card) => {
+      expect(leakedChars(ref + card, card)).toBe("");
+    },
+  );
 
   it("recognizes the card layouts people actually print", () => {
     for (const card of [
@@ -479,6 +487,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
       ["IBAN", "GB82WEST12345698765432"],
       ["IBAN", "gb82-west-1234-5698-7654-32"],
       ["CARD", "4111111111111111"],
+      ["CARD", "4111 1111-1111 1111"],
       ["CARD", "4111 1111-1111 1111"],
       ["CARD", "4111 1111\n1111 1111"],
       ["CARD", "4111, 1111, 1111, 1111"],

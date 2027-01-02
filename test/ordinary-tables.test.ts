@@ -53,27 +53,38 @@ function table(): Row[] {
   ];
 }
 
-/** What is taken out of random tables `written` like this, and was not in 0.3.2. */
-function taken(written: (row: Row) => string): Hidden[] {
-  const texts = Array.from({ length: TABLES }, () =>
-    table().map(written).join("\n"),
-  );
-  return texts.flatMap((text) =>
-    hiddenOnlyBy(text, detect(text), detect032(text)),
+/** What is taken out of random texts like these, and was not in 0.3.2. */
+function taken(text: () => string): Hidden[] {
+  return Array.from({ length: TABLES }, text).flatMap((typed) =>
+    hiddenOnlyBy(typed, detect(typed), detect032(typed)),
   );
 }
 
+/** A random table, each row `written` like this. */
+const inRows = (written: (row: Row) => string) => () =>
+  table().map(written).join("\n");
+
 describe("ordinary tables", { timeout: TIMEOUT_MS }, () => {
   it.each(FORMS)("lose no more than in 0.3.2: %s", (_, written) => {
-    const values = taken(written);
+    const values = taken(inRows(written));
     expect(values.slice(0, 10), `${values.length} values taken`).toEqual([]);
   });
 
   it("with single spaces, lose only what passes for a card number", () => {
     const SHORTEST_CARD = 13;
-    const shorter = taken((row) => row.join(" ")).filter(
+    const shorter = taken(inRows((row) => row.join(" "))).filter(
       ({ value }) => value.replace(/\D/g, "").length < SHORTEST_CARD,
     );
     expect(shorter.slice(0, 10), `${shorter.length} values taken`).toEqual([]);
+  });
+});
+
+describe("order numbers in three parts", () => {
+  it.each([
+    ["112-3456789-1234567", [3, 7, 7]],
+    ["2026-123456-1234567", [4, 6, 7]],
+  ])("lose no more than in 0.3.2: %s", (_, parts) => {
+    const values = taken(() => `Order ${parts.map(digits).join("-")} shipped`);
+    expect(values.slice(0, 10), `${values.length} values taken`).toEqual([]);
   });
 });

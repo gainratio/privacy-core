@@ -430,6 +430,7 @@ export const LEFT_ALONE: readonly string[] = [
   // Orders, tickets and parts
   "Order 4155550132 shipped.",
   "Order 112-7364918-4620183 arrived early.",
+  "Order 112-3456789-1234567 arrived early.", // its last 14 digits pass the card check
   "Order 302-2345678-1234567 arrived early.",
   "Invoice INV-2026-00042 is due next week.",
   "Ticket 20260114-0031 was closed.",
@@ -535,7 +536,7 @@ export const HIDDEN_ANYWAY: readonly string[] = [
   "The treaty was signed on 2 February 1990.",
   "Pay 0% for 12/24/36 months.",
   "Order 123456789 shipped.",
-  "Order 112-3456789-1234567 arrived early.", // ends in 14 digits that pass the card check
+  "Order 112-3456789-1234562 arrived early.", // and here all 17 digits do
   "Run npm install left-pad@1.3.0 first.",
   "Call our free line, 1-800-555-0199.",
   "The Amazon is 6,400 km long.",

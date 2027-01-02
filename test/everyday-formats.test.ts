@@ -227,7 +227,7 @@ describe("the count, before (0.3.2) and after", () => {
     const wronglyHidden = (find: (text: string) => Span[]) =>
       ordinary.filter((line) => find(line).length > 0).length;
     const [before, after] = [wronglyHidden(detect032), wronglyHidden(detect)];
-    expect([ordinary.length, before, after]).toEqual([133, 9, 16]);
+    expect([ordinary.length, before, after]).toEqual([134, 10, 16]);
     expect(page("DETECTION.md")).toContain(
       `has ${ordinary.length} ordinary lines. Version 0.3.2 takes something out of ${before} and this code out of ${after}.`,
     );

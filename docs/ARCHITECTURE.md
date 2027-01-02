@@ -48,8 +48,9 @@ flowchart TD
    Every CARD and IBAN rule is gated by a checksum. One rule each takes the layouts people
    print and type: for a card with any one separator, for an IBAN in any case and only at
    the country's ISO 13616 length. One each is the looser rule of v0.2.2, kept for every
-   other layout. These four are tried at every start, so a card right after another number
-   is still found. When a validator rejects a greedy match (a card followed by `12/27`),
+   other layout. They are tried at every start, so a card right after another number is
+   still found. Only the end of an order number like `112-3456789-1234567` is no start for
+   the loose card rule. When a validator rejects a greedy match (a card followed by `12/27`),
    the longest part of it that ends at a separator and passes the check is taken
    instead. Two more rules take a card with any marks after a label such as `Card:`, and one
    with wide gaps, or over the end of a line, right after any other word.

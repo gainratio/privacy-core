@@ -46,7 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   card recognizer resumed after a rejected greedy candidate, so `Order 7 4111
   1111-1111 1111` could be skipped when the run starting at `7` failed Luhn. It
   now scans every start and retries word-closing prefixes, like the structured
-  card rule.
+  card rule. The end of an order number, like `112-3456789-1234567`, is no such start, so
+  these are taken for a card no more often than in 0.3.2.
 
 ### Changed
 

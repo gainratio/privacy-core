@@ -65,6 +65,8 @@ Some ordinary text looks just like a private value, and then the AI can't use it
 - `Stock by store: 450 320 1200` goes out as `Stock by store: [PHONE_1]`
 - `Sales: 4500 3200 1200 5400` goes out as `Sales: [CARD_1]`. One in ten such rows passes the
   check for card numbers.
+- `Order 112-3456789-1234562` goes out as `Order [CARD_1]`. One in ten order numbers in this
+  style passes that check, too.
 
 The next version knows more ways to write a value, so it also takes more of these:
 
@@ -76,7 +78,7 @@ The next version knows more ways to write a value, so it also takes more of thes
 
 Amounts and that phone number aside, it takes no more out of a table than 0.3.2, unless a
 long row passes the check for card numbers. A test compares the two on thousands of random
-tables.
+tables and order numbers.
 
 ## The exact rules
 
@@ -85,11 +87,12 @@ tables.
   number with a typo is sent. In the usual groups, or with no gaps, a card is found even
   with another number right before or after it. In unusual groups, such as
   `4111 111111111111`, version 0.3.2 can miss it there. From the next version: it is found
-  there too. The usual groups can also have dots, slashes, underscores or dashes between
-  them, and a word can touch the number. After a label such as `Card:` or `Visa:`, anything
-  but a letter or a digit can stand between the groups. Without one, commas don't work,
-  because lists of numbers have them. Wide gaps, tabs and the end of a line work right after
-  any other word, but not at the start of a line: that could be a row of a table.
+  there too. After a dash its first group needs four digits, because else it could be the end
+  of an order number. The usual groups can also have dots, slashes, underscores or dashes
+  between them, and a word can touch the number. After a label such as `Card:` or `Visa:`,
+  anything but a letter or a digit can stand between the groups. Without one, commas don't
+  work, because lists of numbers have them. Wide gaps, tabs and the end of a line work right
+  after any other word, but not at the start of a line: that could be a row of a table.
 - **Email addresses** can use letters from any alphabet. The part after the `@` needs a
   dot. From the next version: the name can have an apostrophe in it, or a mark such as `&`
   or `#`. Not `/` or `=`, because file names and settings look like that. `(at)` and
@@ -143,10 +146,11 @@ tables.
   the table and in the lists above, against the published 0.3.2 and against this code.
 - [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 288 made-up examples
   with a private value in them. Version 0.3.2 hides 34 of them and this code hides 238. It
-  also has 133 ordinary lines. Version 0.3.2 takes something out of 9 and this code out of
+  also has 134 ordinary lines. Version 0.3.2 takes something out of 10 and this code out of
   16.
 - [`test/ordinary-tables.test.ts`](../test/ordinary-tables.test.ts) makes 12,000 random
-  tables, and fails if something is taken out of one that version 0.3.2 left in it.
+  tables and 4,000 order numbers, and fails if something is taken out of one that version
+  0.3.2 left in it.
 - [`test/detector-completeness.test.ts`](../test/detector-completeness.test.ts) sends
   twelve common formats the way an app does, and fails if the value, or a piece that
   identifies it, reaches the network. It also checks a few things that must not be hidden,

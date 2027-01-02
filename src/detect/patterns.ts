@@ -221,6 +221,14 @@ const CARD_RE = new RegExp(
  */
 const CARD_LOOSE_RE = /\b(?:\d[ -]?){12,18}\d\b/g;
 
+/**
+ * The same from every later digit: `Order 7 4111 1111-1111 1111`. Right after a dash only
+ * if the card is in one piece or begins with a group of four. Else it is the end of an
+ * order number, like the last 14 digits of `112-3456789-1234567`.
+ */
+const CARD_LATER_RE =
+  /(?:(?<!\d-)|(?=\d{4}\b|\d{13}))\b(?:\d[ -]?){12,18}\d\b/g;
+
 /** The groups on a card, `4111 1111 1111 1111` or `3782 822463 10005`, with any `gap`. */
 const cardGroups = (gap: string) =>
   String.raw`\d{4}${gap}(?:\d{4}${gap}\d{4}${gap}\d{4}|\d{6}${gap}\d{4,5})(?!\d)`;
@@ -473,9 +481,10 @@ export const RULES: readonly Rule[] = [
     scan: "every-start",
     shorter: shorterCard,
   },
+  { type: "CARD", re: CARD_LOOSE_RE, accept: luhnValid },
   {
     type: "CARD",
-    re: CARD_LOOSE_RE,
+    re: CARD_LATER_RE,
     accept: luhnValid,
     scan: "every-start",
     shorter: shorterCard,
