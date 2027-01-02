@@ -63,6 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again for every value it had hidden, with a regular expression made from that value. A
   very long value was too much for that, and then stood in the message of a `SyntaxError`.
   The new check refuses the same texts.
+- **New installs get avow 0.7.0 as soon as it is on npm** (`^0.5.3 || ^0.7.0`), because it
+  closes several ways to get a changed receipt past the check. It refuses a receipt with a
+  field of your own beside the signed ones, and needs Node.js 22.22.2. On an older one, npm
+  keeps 0.5.3.
 
 ### Documentation
 

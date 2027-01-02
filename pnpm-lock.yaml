@@ -14,7 +14,7 @@ importers:
   .:
     dependencies:
       '@gainratio/avow':
-        specifier: ^0.5.3
+        specifier: ^0.5.3 || ^0.7.0
         version: 0.5.3
     devDependencies:
       '@biomejs/biome':

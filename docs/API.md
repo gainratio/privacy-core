@@ -200,7 +200,11 @@ refused: UnapprovedPayloadError
 signature check: passed
 ```
 
-**Receipts stored by 0.2.x.** They have no `schema` field. avow ^0.5.3's
+**Store a receipt as it is.** If you keep your own data with it, such as a database
+id, put it around the receipt and not into it. avow 0.7.0 refuses a receipt with a
+field it doesn't know.
+
+**Receipts stored by 0.2.x.** They have no `schema` field. avow's
 `verifySignature` accepts them as they are, so you do not need privacy-core to
 verify them. Use `verifyEgressReceipt(receipt, publicKey)` when you also want to
 know which kind you have: it runs the full check and returns `{ legacy: true,

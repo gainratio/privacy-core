@@ -51,7 +51,7 @@
   },
   "sideEffects": false,
   "dependencies": {
-    "@gainratio/avow": "^0.5.3"
+    "@gainratio/avow": "^0.5.3 || ^0.7.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
