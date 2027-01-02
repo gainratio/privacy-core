@@ -32,11 +32,14 @@ const EMAIL_RE = new RegExp(
  * An address with something else in place of the `@`.
  *
  * - `ada (at) example.com`, `ada[at]example[dot]com`, so that programs don't collect it.
- *   The brackets are needed: "look at the dot product" is the same without them.
+ *   The brackets are needed: "look at the dot product" is the same without them. They
+ *   have to be a pair, or `if (at > view.byteLength)` is an address.
  * - `ada%40example.com`, in a web address. `engine%400.3.0` there is a version.
  */
-const inBrackets = (word: string) =>
-  String.raw`\p{Zs}?[(\[{<]\p{Zs}?${word}\p{Zs}?[)\]}>]\p{Zs}?`;
+function inBrackets(word: string): string {
+  const inside = String.raw`\p{Zs}?${word}\p{Zs}?`;
+  return String.raw`\p{Zs}?(?:\(${inside}\)|\[${inside}\]|\{${inside}\}|<${inside}>)\p{Zs}?`;
+}
 const EMAIL_WITHOUT_AT_RE = new RegExp(
   String.raw`(?<![%${EMAIL_NAME}])[%${EMAIL_NAME}]+(?:${inBrackets("at")}|%40(?!\d+\.\d))[${EMAIL_DOMAIN}]+(?:(?:\.|\p{Zs}dot\p{Zs}|${inBrackets("dot")})[${EMAIL_DOMAIN}]+)+`,
   "giu",

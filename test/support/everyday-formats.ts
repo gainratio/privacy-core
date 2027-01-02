@@ -306,6 +306,7 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Write to '«ada@example.com»'.",
       "Write to «ada (at) example.com».",
       "Write to «ada[at]example[dot]com».",
+      "Write to «ada <at> example.com».",
       "Write to «ada {at} example dot co dot uk».",
       // Presidio
       "my email is «user@xn--80ak6aa92e.com» today",
@@ -470,6 +471,7 @@ export const LEFT_ALONE: readonly string[] = [
   "const total = items.reduce((sum, item) => sum + item.price * 1.2, 0);",
   "for (let i = 0; i < 1000000; i++) buffer[i] = 255;",
   "if (status === 404 || status >= 500) retry(3);",
+  "if (at > view.byteLength) throw new RangeError();",
   "SELECT * FROM orders WHERE id = 4155550132 LIMIT 10;",
   "const MAX = 4_294_967_295;",
   "margin: 10px 20px 30px 40px; z-index: 9999;",
