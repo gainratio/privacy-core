@@ -11,13 +11,14 @@ Every pull request and every push to `main` starts one job, called `Dagger`. It 
 each Monday, and you can start it by hand. [Dagger](https://dagger.io) runs each step in a
 container, so the checks behave the same everywhere.
 
-The job does two things, in this order:
+The job does three things, in this order:
 
 1. It runs a guard that our repositories share. The guard makes sure the code being tested
    is exactly the public commit it claims to be, then checks the git history and the
    workflow files. It lives in `github.com/gainratio/ci`, and `dagger.json` pins it to
    commit `03e7c5cb184e3b91fafa1ee65b87e4e0da3df185`.
-2. It runs this repo's own checks: `pnpm gate`, a test of the npm publishing setup, a
+2. It checks the Dagger script itself (`.dagger/`): lint, types, and its own tests.
+3. It runs this repo's own checks: `pnpm gate`, a test of the npm publishing setup, a
    dependency audit, a scan for secrets, and a check of the workflow files.
 
 ## Run the same job yourself
