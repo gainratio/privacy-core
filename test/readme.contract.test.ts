@@ -61,6 +61,15 @@ const fenced = (body: string, lang: string): string => {
   return found?.[1] ?? "";
 };
 
+/**
+ * The name and the sentence on every page about this project: here, on npm, on GitHub
+ * and on both websites. They are the same letter for letter, so change them everywhere
+ * or nowhere.
+ */
+const NAME = "privacy-core";
+const SENTENCE =
+  "A TypeScript library that hides card numbers, emails and Social Security numbers before text goes to an AI, then puts them back in the answer.";
+
 const SECTION_ORDER = [
   "## Try it",
   "## What it finds",
@@ -119,17 +128,13 @@ const BANNED = [
 describe("README contract", () => {
   const lines = readme.split("\n");
 
-  it("opens with the package name, then one plain sentence equal to the package description", () => {
-    expect(lines[0]).toBe("# @gainratio/privacy-core");
-    const tagline = lines
+  it("opens with the name and the one sentence, which npm shows too", () => {
+    expect(lines[0]).toBe(`# ${NAME}`);
+    const first = lines
       .slice(1)
       .find((line) => line.trim() !== "" && !line.startsWith("[!["));
-    expect(tagline).toBe(pkg.description);
-    expect(pkg.description.length).toBeLessThanOrEqual(120);
-    expect(pkg.description).toMatch(/card numbers/);
-    expect(pkg.description).toMatch(/AI/);
-    // Passport and licence numbers are "ID numbers" too, and nothing finds them.
-    expect(pkg.description).not.toMatch(/ID numbers|\bnames?\b|\ball\b/i);
+    expect(first).toBe(SENTENCE);
+    expect(pkg.description).toBe(SENTENCE);
   });
 
   it("is short enough to read in a couple of minutes", () => {

@@ -1,6 +1,6 @@
-# @gainratio/privacy-core
+# privacy-core
 
-Hides card numbers, emails and Social Security numbers before text goes to an AI, then puts them back in the answer.
+A TypeScript library that hides card numbers, emails and Social Security numbers before text goes to an AI, then puts them back in the answer.
 
 [![CI](https://github.com/gainratio/privacy-core/actions/workflows/dagger.yml/badge.svg)](https://github.com/gainratio/privacy-core/actions/workflows/dagger.yml)
 [![npm](https://img.shields.io/npm/v/@gainratio/privacy-core)](https://www.npmjs.com/package/@gainratio/privacy-core)
@@ -12,11 +12,11 @@ Say your app has an "ask the AI about this" button. People paste in whatever the
 have: a bank statement, a bill, an email from a customer. It's full of card numbers,
 account numbers and email addresses, and the AI company gets all of it.
 
-This TypeScript library goes in your app, just before the call to the AI. It swaps
-card numbers, email addresses and [a few other things](#what-it-finds) for labels
-like `[CARD_1]`. You show the person the exact text, and send it only if they click
-yes. When the answer comes back, the library puts the real values back in. In a web
-page, the swapping happens in the person's browser.
+It goes in your app, just before the call to the AI. It swaps card numbers, email
+addresses and [a few other things](#what-it-finds) for labels like `[CARD_1]`. You show
+the person the exact text, and send it only if they click yes. When the answer comes
+back, it puts the real values back in. In a web page, the swapping happens in their own
+browser.
 
 **It doesn't catch everything, so someone has to read the text before it goes.** Names
 and street addresses still get sent. So do numbers written in a way it doesn't know.
@@ -79,7 +79,7 @@ you see:    Hi Maria, we sent $482.10 back to card 4242 4242 4242 4242.
 
 In your own app, show the person the first line, and call `approve` only when they
 click yes. The library refuses text that was never approved, unless your code calls
-`unsafeBypass`. It can't tell whether anyone really read it. Put
+`unsafeBypass`. It can't tell whether anyone read it. Put
 [your own call to the AI](docs/API.md#calling-a-real-model) in place of the stand-in.
 
 If the AI changes a label to `[CARD 1]`, the person sees that and not the number. If it

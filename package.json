@@ -5,7 +5,7 @@
     "access": "public"
   },
   "type": "module",
-  "description": "Hides card numbers, emails and Social Security numbers before text goes to an AI, then puts them back in the answer.",
+  "description": "A TypeScript library that hides card numbers, emails and Social Security numbers before text goes to an AI, then puts them back in the answer.",
   "keywords": [
     "pii",
     "pii-redaction",
