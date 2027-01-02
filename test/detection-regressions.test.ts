@@ -9,6 +9,7 @@ import {
   rehydrate,
   Vault,
 } from "../src/index.js";
+import { processorClock } from "./support/processor-clock.js";
 
 /**
  * Regressions found by the 0.3.0 security review, which ran the v0.2.2 and the
@@ -55,9 +56,10 @@ function timeRedactUninstrumented(
       JSON.stringify(units),
       String(ceilingMs),
     ],
-    { encoding: "utf8", env, timeout: 50_000 },
+    // A quadratic scan never finishes 512 KiB: this kills it. The limit that counts is in
+    // processor time, so this one leaves room for a busy machine.
+    { encoding: "utf8", env, timeout: 110_000 },
   );
-  // A quadratic scan never finishes 512 KiB: the spawn timeout kills it.
   expect(child.error?.message, "redaction timing child").toBeUndefined();
   expect(child.status, child.stderr).toBe(0);
   return JSON.parse(child.stdout) as Record<string, number>;
@@ -544,7 +546,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
       const ratio = (timings[unit] ?? Number.NaN) / (timings[reference] ?? 0);
       expect(ratio, JSON.stringify(unit)).toBeLessThan(3);
     }
-  }, 60_000);
+  }, 120_000);
 
   it("redacts 512 KiB of nearly matching text in bounded time, for every other rule", () => {
     // Text that makes a rule start, and read on, as often as it can.
@@ -583,7 +585,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     for (const [unit, ms] of Object.entries(timings)) {
       expect(ms, JSON.stringify(unit.slice(0, 40))).toBeLessThan(ceilingMs);
     }
-  }, 60_000);
+  }, 120_000);
 
   it("redacts 512 KiB of values that are all different in bounded time", () => {
     // The last check used to search the whole output once per different value: 53,000
@@ -603,7 +605,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     for (const [unit, ms] of Object.entries(timings)) {
       expect(ms, JSON.stringify(unit)).toBeLessThan(ceilingMs);
     }
-  }, 60_000);
+  }, 120_000);
 
   it("scans 64 KiB of rejected-then-retried candidates in well under 1.5s", () => {
     // Each unit forces a checksum rejection followed by a retry, or a gated
@@ -626,9 +628,9 @@ describe("the shorter-candidate retry stays sound and linear", () => {
       "415-555-0132x",
     ]) {
       const hostile = unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
-      const started = performance.now();
+      const elapsed = processorClock();
       detect(hostile);
-      expect(performance.now() - started, unit).toBeLessThan(1500);
+      expect(elapsed(), unit).toBeLessThan(1500);
     }
   });
 });

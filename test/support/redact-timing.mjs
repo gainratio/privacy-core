@@ -33,6 +33,7 @@ const source = (file) =>
   import(new URL(`../../src/${file}`, import.meta.url).href);
 const { redactForEgress } = await source("redact.ts");
 const { Vault } = await source("vault.ts");
+const { processorClock } = await import("./processor-clock.ts");
 
 const inArabicDigits = (number) =>
   String(number).replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
@@ -49,12 +50,6 @@ function repeated(unit, size) {
   }
 }
 
-/** Processor time so far. Waiting while other programs run does not count. */
-function cpuMilliseconds() {
-  const { user, system } = process.cpuUsage();
-  return (user + system) / 1000;
-}
-
 const size = Number(process.argv[2]);
 const units = JSON.parse(process.argv[3]);
 const ceiling = Number(process.argv[4]);
@@ -63,9 +58,9 @@ for (const unit of units) {
   const input = repeated(unit, size);
   let fastest = Number.POSITIVE_INFINITY;
   for (let run = 0; run < 3; run++) {
-    const started = cpuMilliseconds();
+    const elapsed = processorClock();
     await redactForEgress(input, new Vault());
-    fastest = Math.min(fastest, cpuMilliseconds() - started);
+    fastest = Math.min(fastest, elapsed());
     if (fastest >= ceiling) break;
   }
   timings[unit] = fastest;
