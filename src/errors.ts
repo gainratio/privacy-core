@@ -72,16 +72,16 @@ export class MalformedProviderResponseError extends PrivacyCoreError {
 
 /**
  * Thrown by {@link makeProvider} when no API key is supplied AND the offline
- * echo was not explicitly enabled. The offline echo is a demo/test convenience,
+ * stand-in was not explicitly enabled. It is a demo/test convenience,
  * never a silent production fallback: a blank key must fail loudly rather than
  * quietly downgrade a real deployment to a no-op provider.
  */
 export class MissingApiKeyError extends PrivacyCoreError {
   constructor() {
     super(
-      "makeProvider received no usable API key and the offline echo was not " +
-        "enabled — pass a non-empty apiKey, or set allowOffline: true to opt " +
-        "into the offline echo provider (intended for demos and tests)",
+      "makeProvider received no usable API key and the offline stand-in was " +
+        "not enabled — pass a non-empty apiKey, or set allowOffline: true to " +
+        "opt into the stand-in (intended for demos and tests)",
     );
   }
 }

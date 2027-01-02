@@ -75,7 +75,7 @@ flowchart TD
    capability at runtime; the one escape hatch, `unsafeBypass`, must emit an `AuditEntry`.
 5. **Providers** (`src/providers/`) send the approved text and nothing else from your app.
    `makeProvider()` picks `OpenRouterProvider` (OpenAI-compatible) when an API key is
-   configured, else `NoLLMProvider` — an offline echo so the whole loop runs cold.
+   configured, else `NoLLMProvider`, an offline stand-in, so the whole loop runs cold.
 6. **`rehydrate()`** (`src/rehydrate.ts`) walks the reply's placeholders and restores
    real values from the vault — locally, after the response arrives, bound to the
    payload's vault so a wrong-vault restore fails closed.
@@ -96,8 +96,8 @@ flowchart TD
 | `src/detect/normalize.ts` | The second reading: the same text, position by position, in the spelling the rules are written for |
 | `src/detect/patterns.ts` | The deterministic ruleset (generic + finance packs) |
 | `src/detect/checksums.ts` | Luhn (cards), IBAN mod-97, SSA issuance rules (unseparated SSNs) |
-| `src/providers/factory.ts` | `makeProvider` — OpenRouter or the offline echo |
-| `src/providers/nollm.ts` | `NoLLMProvider` — offline echo, no API key needed |
+| `src/providers/factory.ts` | `makeProvider` — OpenRouter or the offline stand-in |
+| `src/providers/nollm.ts` | `NoLLMProvider` — offline stand-in, no API key needed |
 | `src/providers/openrouter.ts` | `OpenRouterProvider` — OpenAI-compatible chat/completions |
 | `src/testing.ts` | `SYNTHETIC_STATEMENT` fixture — via the `./testing` subpath only |
 

@@ -9,6 +9,7 @@ import {
   redactForEgress,
   rehydrate,
   type Span,
+  UnapprovedPayloadError,
   Vault,
 } from "@gainratio/privacy-core";
 import { SYNTHETIC_STATEMENT } from "@gainratio/privacy-core/testing";
@@ -35,7 +36,7 @@ const { provider, label } = makeProvider({
   apiKey: useOpenRouter ? "via-dev-proxy" : undefined,
   model: import.meta.env.VITE_OPENROUTER_MODEL,
   endpoint: useOpenRouter ? "/openrouter/api/v1/chat/completions" : undefined,
-  // No key means run the offline echo — opt in explicitly so a genuinely
+  // No key means run the stand-in — opt in explicitly so a genuinely
   // missing production key fails closed instead of silently downgrading.
   allowOffline: !useOpenRouter,
 });
@@ -72,7 +73,7 @@ function appendReceipt(refs: Refs, receipt: DisplayReceipt): void {
   li.innerHTML =
     `<code>${escapeHtml(decision.toUpperCase())}</code> ` +
     `<span class="raw">${escapeHtml(prov)}</span> ` +
-    `<em>digest ${escapeHtml(args_digest.slice(0, 22))}… · signed ✓</em>`;
+    `<em>fingerprint ${escapeHtml(args_digest.slice(0, 22))}… · signed ✓</em>`;
   refs.receipts.appendChild(li);
 }
 
@@ -92,7 +93,7 @@ function activeProvider(refs: Refs): LlmProvider {
     : provider;
 }
 
-/** Render the redaction set: each token, its raw value (escaped), and its type. */
+/** Render what was hidden: each token, its raw value (escaped), and its type. */
 function renderSet(refs: Refs, spans: readonly Span[], vault: Vault): void {
   const seen = new Set<string>();
   const rows: string[] = [];
@@ -104,10 +105,15 @@ function renderSet(refs: Refs, spans: readonly Span[], vault: Vault): void {
       `<li><code>${escapeHtml(token)}</code> ← <span class="raw">${escapeHtml(s.value)}</span> <em>${s.type}</em></li>`,
     );
   }
-  refs.setList.innerHTML = rows.join("");
+  refs.setList.innerHTML = rows.join("") || "<li>Nothing was hidden.</li>";
 }
 
-/** Live preview: show the redaction set + exact wire text BEFORE approval. */
+function showError(refs: Refs, err: unknown): void {
+  refs.answer.textContent = String(err);
+  refs.status.textContent = "Something went wrong. Step 3 shows the error.";
+}
+
+/** Live preview: show what is hidden + the exact text to be sent BEFORE approval. */
 async function refreshPreview(refs: Refs): Promise<void> {
   try {
     const vault = new Vault();
@@ -127,7 +133,7 @@ async function refreshPreview(refs: Refs): Promise<void> {
 async function runLoop(refs: Refs): Promise<void> {
   refs.send.disabled = true;
   refs.receipts.replaceChildren();
-  refs.status.textContent = "Redacting on-device…";
+  refs.status.textContent = "Hiding private values on this device…";
   const vault = new Vault();
   try {
     const spans = detect(refs.input.value);
@@ -135,10 +141,10 @@ async function runLoop(refs: Refs): Promise<void> {
     refs.wire.textContent = pending.redactedText;
     renderSet(refs, spans, vault);
     // The click on "Approve & send" IS the explicit review action: the user
-    // has seen the redaction set + exact wire payload above. Nothing is
+    // has seen what is hidden + the exact text above. Nothing is
     // sendable until this line runs — zero detections included.
     const payload = approve(pending, () => {});
-    refs.status.textContent = `Approved. Sending redacted text to ${label}…`;
+    refs.status.textContent = "Approved. Sending…";
     const res = await activeProvider(refs).complete(payload);
     // Bind the restore to the vault the payload was redacted with.
     refs.answer.textContent = rehydrate(
@@ -147,11 +153,10 @@ async function runLoop(refs: Refs): Promise<void> {
       payload.vaultRef,
     );
     refs.status.textContent =
-      "Done. Of your text, the provider got only what step 2 shows. " +
-      "The real values were put back on this device.";
+      "Done. Of your text, the AI got only what step 2 showed. " +
+      "Hidden values in the answer were put back on this device.";
   } catch (err) {
-    refs.answer.textContent = `Error: ${String(err)}`;
-    refs.status.textContent = "Error (see answer pane).";
+    showError(refs, err);
   } finally {
     refs.send.disabled = false;
   }
@@ -166,6 +171,7 @@ async function runLoop(refs: Refs): Promise<void> {
  */
 async function tryUnapproved(refs: Refs): Promise<void> {
   refs.receipts.replaceChildren();
+  refs.answer.textContent = "";
   const forged = {
     redactedText: "Pay [NAME_1] now — never reviewed.",
     vaultRef: { id: "forged-never-approved" },
@@ -173,13 +179,11 @@ async function tryUnapproved(refs: Refs): Promise<void> {
   } as unknown as RedactedPayload;
   try {
     await activeProvider(refs).complete(forged);
-    refs.answer.textContent =
-      "UNEXPECTED: a never-approved payload was accepted — this would be a bug.";
-    refs.status.textContent = "Guard FAILED (see answer pane).";
+    showError(refs, "Text that nobody approved was sent. This is a bug.");
   } catch (err) {
-    refs.answer.textContent = `Refused (fail-closed): ${String(err)}`;
+    if (!(err instanceof UnapprovedPayloadError)) return showError(refs, err);
     refs.status.textContent =
-      "The egress guard rejected an unapproved payload — nothing left the device.";
+      "Refused, because nobody approved this text. Nothing was sent.";
   }
 }
 
@@ -204,7 +208,7 @@ function buildRefs(root: HTMLElement): Refs {
 }
 
 export function mountApp(root: HTMLElement): void {
-  root.innerHTML = TEMPLATE.replace("{{provider}}", escapeHtml(label));
+  root.innerHTML = TEMPLATE.replace("{{ai}}", escapeHtml(label));
   const refs = buildRefs(root);
   refs.input.value = SYNTHETIC_STATEMENT;
   refs.input.addEventListener("input", () => void refreshPreview(refs));
@@ -217,38 +221,39 @@ const TEMPLATE = `
   <header>
     <h1>privacy-core</h1>
     <p>Hides card numbers, email addresses and Social Security numbers before text goes to an AI,
-       then puts them back in the answer. It misses some things, and most names are sent as they
-       are, so read step 2 before you approve it. Provider: <strong>{{provider}}</strong></p>
+       then puts them back in the answer. It misses some things, and most names and street
+       addresses are sent as they are, so read step 2 before you approve it.
+       The AI here: <strong>{{ai}}</strong></p>
   </header>
   <main>
     <section>
-      <h2>1 · Paste sensitive text</h2>
+      <h2>1 · Paste private text</h2>
       <textarea id="input" spellcheck="false"></textarea>
     </section>
     <section>
-      <h2>2 · Review &amp; approve — exactly what will leave the device</h2>
-      <p class="hint">Redaction set:</p>
+      <h2>2 · Check what will be sent</h2>
+      <p class="hint">What is hidden:</p>
       <ul id="set" class="set"></ul>
-      <p class="hint">Wire payload (sent verbatim — open your network tab to confirm):</p>
+      <p class="hint">The exact text the AI gets:</p>
       <pre id="wire" class="wire"></pre>
       <label class="toggle">
         <input type="checkbox" id="receipts-toggle" />
-        Sign egress receipts (seal every allow/deny decision)
+        Keep a signed record of what is sent or refused
       </label>
       <div class="actions">
-        <button id="send">Approve &amp; send redacted text →</button>
-        <button id="try-unapproved" class="danger">Try to send WITHOUT approval (see it refused)</button>
+        <button id="send">Approve &amp; send →</button>
+        <button id="try-unapproved" class="danger">Try to send without approval (see it refused)</button>
       </div>
       <p id="status" class="status"></p>
     </section>
     <section>
-      <h2>Egress receipts (signed, tamper-evident)</h2>
-      <p class="hint">Turn on “Sign egress receipts”, then send (an <code>allow</code>)
-         or try an unapproved send (a <code>deny</code>) to see each decision sealed.</p>
+      <h2>Signed records</h2>
+      <p class="hint">Tick the box in step 2. Then send the text (<code>allow</code>), or try to
+         send without approval (<code>deny</code>). If someone changes a record later, it shows.</p>
       <ul id="receipts" class="set"></ul>
     </section>
     <section>
-      <h2>3 · Locally-rehydrated answer (real values restored)</h2>
+      <h2>3 · The answer, with the real values put back</h2>
       <pre id="answer" class="answer"></pre>
     </section>
   </main>

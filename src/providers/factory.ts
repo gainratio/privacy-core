@@ -14,7 +14,7 @@ export interface ProviderConfig {
   readonly endpoint?: string | undefined;
   readonly timeoutMs?: number | undefined;
   readonly maxResponseBytes?: number | undefined;
-  // Opt IN to the offline echo provider when no API key is present. It is a
+  // Opt IN to the offline stand-in when no API key is present. It is a
   // demo/test convenience; without this flag a missing key fails closed rather
   // than silently downgrading a real deployment to a no-op provider.
   readonly allowOffline?: boolean | undefined;
@@ -30,7 +30,7 @@ const DEFAULT_MODEL = "openai/gpt-4o-mini";
 
 /**
  * Pick a provider from config. With a non-empty API key, the OpenRouter path is
- * selected. With no key, the offline echo is returned ONLY when the caller
+ * selected. With no key, the offline stand-in is returned ONLY when the caller
  * explicitly opts in via `allowOffline: true`; otherwise it throws
  * {@link MissingApiKeyError} rather than silently downgrading to a no-op
  * provider. The library stays env-agnostic — the host (e.g. the Vite demo)
@@ -53,7 +53,7 @@ export function makeProvider(config: ProviderConfig = {}): SelectedProvider {
   if (config.allowOffline) {
     return {
       provider: new NoLLMProvider(),
-      label: "NoLLMProvider (offline echo)",
+      label: "a stand-in, not a real AI",
     };
   }
   throw new MissingApiKeyError();

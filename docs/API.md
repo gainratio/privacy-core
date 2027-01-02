@@ -80,6 +80,9 @@ The first flagged value, 4242 4242 4242 4242, is the one to check.
 (Set OPENROUTER_API_KEY + VITE_USE_OPENROUTER=1 to call a real model via the dev proxy.)
 ```
 
+From the next version: the stand-in's answer is shorter. It says that it is a stand-in, and
+which labels it got.
+
 The name and the bakery went out as they are. The library doesn't know them, and only a
 person who reads the text can catch that. That is what step 2 is for. `redactForEgress`
 gives you text to check, and nothing can be sent until `approve` is called, even when
@@ -329,7 +332,7 @@ Everything `src/index.ts` exports, and nothing more:
 | `makeProvider` | fn | config-driven provider selector |
 | `ProviderConfig` | interface | host-supplied config (API key, model, endpoint, timeout and response budget) for `makeProvider` |
 | `SelectedProvider` | interface | the provider `makeProvider` picked, plus a label for the UI |
-| `NoLLMProvider` | class | offline echo provider |
+| `NoLLMProvider` | class | offline stand-in for the AI |
 | `OpenRouterConfig` | interface | config for `OpenRouterProvider` (API key, model, endpoint, timeout and response budget) |
 | `OpenRouterProvider` | class | OpenAI-compatible provider |
 | `DEFAULT_OPENROUTER_TIMEOUT_MS` | const | default OpenRouter deadline (30 seconds) |
@@ -369,7 +372,7 @@ The library reads no environment variables; your code passes every setting in.
 | `endpoint` | `OpenRouterConfig` / `ProviderConfig` | `https://openrouter.ai/api/v1/chat/completions` | any OpenAI-compatible chat/completions URL |
 | `timeoutMs` | `OpenRouterConfig` / `ProviderConfig` | `30000` | end-to-end request deadline |
 | `maxResponseBytes` | `OpenRouterConfig` / `ProviderConfig` | `1048576` (1 MiB) | largest reply accepted |
-| `allowOffline` | `ProviderConfig` | `false` | lets `makeProvider` fall back to the offline echo when no key is set |
+| `allowOffline` | `ProviderConfig` | `false` | lets `makeProvider` fall back to the offline stand-in when no key is set |
 | `MAX_REDACTION_INPUT_BYTES` | constant | 512 KiB | the most text it takes at once. Larger text is refused, so split it between paragraphs |
 
 The demo app reads `OPENROUTER_API_KEY` and `VITE_USE_OPENROUTER=1` from `examples/demo/.env`

@@ -119,8 +119,12 @@ const REQUIRED_TOKENS = [
 const EVERYDAY_LINES = HIDDEN.flatMap(([, lines]) => lines).join("\n");
 
 const SUCCESS_TEXT =
-  "Done. Of your text, the provider got only what step 2 shows. " +
-  "The real values were put back on this device.";
+  "Done. Of your text, the AI got only what step 2 showed. " +
+  "Hidden values in the answer were put back on this device.";
+
+/** Words of the code. Somebody who opens the page for the first time doesn't know them. */
+const OUR_OWN_WORDS =
+  /\b(?:egress|payload|wire|provider|redact|rehydrat|placeholder|fail-closed|echo|NoLLM)/i;
 
 /**
  * Confirm we are driving THIS demo before asserting anything about it.
@@ -147,7 +151,7 @@ function reply(route: Route, content: string): Promise<void> {
   });
 }
 
-test("the page says what it hides, and that most names are sent", async ({
+test("the page says in plain words what it hides, and what it sends", async ({
   page,
 }) => {
   await page.goto("/");
@@ -157,12 +161,20 @@ test("the page says what it hides, and that most names are sent", async ({
     "Hides card numbers, email addresses and Social Security numbers before text " +
       "goes to an AI, then puts them back in the answer.",
   );
-  await expect(intro).toContainText("most names are sent as they are");
+  await expect(intro).toContainText(
+    "most names and street addresses are sent as they are",
+  );
+  await expect(page.locator("#app")).not.toContainText(OUR_OWN_WORDS);
 
   await page.locator("#input").fill("Maria Lopez pays with 4242424242424242.");
   await expect(page.locator("#wire")).toHaveText(
     "Maria Lopez pays with [CARD_1].",
   );
+
+  const address = "Please send it to Maria Lopez, 12 Main Street, Springfield";
+  await page.locator("#input").fill(address);
+  await expect(page.locator("#set")).toHaveText("Nothing was hidden.");
+  await expect(page.locator("#wire")).toHaveText(address);
 });
 
 test("redact → send → rehydrate: only placeholders cross the wire", async ({
@@ -290,7 +302,7 @@ test("no everyday way to write a private value crosses the wire", async ({
   );
 });
 
-test("egress receipts + fail-closed refusal are demonstrable in the demo", async ({
+test("text that nobody approved is refused, and each decision leaves a signed record", async ({
   page,
 }) => {
   // Canned OpenAI-compatible reply for the approved (allow) send.
@@ -306,7 +318,10 @@ test("egress receipts + fail-closed refusal are demonstrable in the demo", async
 
   // 1) Fail-closed refusal: attempt to send a payload that was NEVER approved.
   await page.locator("#try-unapproved").click();
-  await expect(page.locator("#answer")).toContainText("Refused (fail-closed)");
+  await expect(page.locator("#status")).toHaveText(
+    "Refused, because nobody approved this text. Nothing was sent.",
+  );
+  await expect(page.locator("#answer")).toBeEmpty();
   // With receipts on, the refusal itself is sealed as a signed DENY receipt.
   const denyReceipt = page.locator("#receipts .receipt");
   await expect(denyReceipt).toHaveCount(1);

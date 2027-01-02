@@ -18,15 +18,27 @@ const okCompletion = (content: string): string =>
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("NoLLMProvider (offline echo)", () => {
-  it("reports 'no sensitive values' for a placeholder-free payload", async () => {
-    const payload = approve(
-      await redactForEgress("nothing sensitive here", new Vault()),
-      () => {},
+describe("NoLLMProvider, the stand-in for an AI", () => {
+  const replyTo = async (typed: string): Promise<string> => {
+    const pending = await redactForEgress(typed, new Vault());
+    const payload = approve(pending, () => {});
+    return (await new NoLLMProvider().complete(payload)).redactedText;
+  };
+
+  it("says what it is, and names each label once", async () => {
+    expect(await replyTo("Ask ada@example.com and x@y.z, not x@y.z.")).toBe(
+      "This is a stand-in, not a real AI.\n" +
+        "Hidden in your text: [EMAIL_1], [EMAIL_2].",
     );
-    const reply = await new NoLLMProvider().complete(payload);
-    expect(reply.redactedText).toContain("no sensitive values");
-    expect(reply.redactedText).toContain("0 redacted value(s)");
+  });
+
+  it("doesn't call a text safe because nothing was hidden in it", async () => {
+    const address =
+      "Please send it to Maria Lopez, 12 Main Street, Springfield";
+    expect(await replyTo(address)).toBe(
+      "This is a stand-in, not a real AI.\n" +
+        "Hidden in your text: none. Names and street addresses aren't hidden, so check the text yourself.",
+    );
   });
 });
 

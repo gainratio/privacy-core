@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The stand-in for the AI uses plain words.** `NoLLMProvider` said "no sensitive values"
+  about a text it had found nothing in, also when there was a name and a home address in
+  it. Now it says that names and street addresses aren't hidden. Its label from
+  `makeProvider` is `a stand-in, not a real AI`.
 - **The residual-leak check scans each distinct value once.** `assertNoResidual`
   compiled a boundary-aware regex and scanned the whole redacted output once per
   detected span, so a 512 KiB amount-heavy paste (many spans, few distinct values)
@@ -66,9 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README and `docs/DETECTION.md` now list the ways of writing a value that 0.3.2 does
   not hide, such as `$1500` and `+14155550132`. A test runs the examples in the table. The
   browser test now also looks for the dates, shops and amounts in the demo's statement.
-- The demo carries the project's name, and says that it misses some things and that most
-  names are sent as they are. It used to say that only placeholders reach the AI company,
-  and then sent names. Its pictures are new.
+- The demo carries the project's name and uses plain words. It says that it misses some
+  things, and that most names and street addresses are sent as they are. It used to say that
+  only placeholders reach the AI company, and then sent names. Its pictures are new.
 
 ## [0.3.2] — 2026-10-04
 
