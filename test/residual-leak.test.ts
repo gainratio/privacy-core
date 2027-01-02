@@ -166,6 +166,12 @@ describe("a longer number that contains a private one is left alone", () => {
       "I paid $1500 for 1500 of them on 1/5/26, and sold 1526.",
       "I paid [AMOUNT_1] for 1500 of them on [DATE_1], and sold 1526.",
     ],
+    // With a 1 in front it would be the same phone number, but here the 1 counts.
+    [
+      "1. 415-555-0132 and 2. 415-555-0199",
+      "1. [PHONE_1] and 2. [PHONE_2]",
+    ],
+    ["1) (415) 555-0132", "1) [PHONE_1]"],
   ])("%s", async (text, sendable) => {
     expect((await redact(text)).payload.redactedText).toBe(sendable);
   });

@@ -77,6 +77,8 @@ const NUMBERS: ReadonlySet<EntityType> = new Set<EntityType>([
 const LONGEST_NUMBER = 34;
 /** What stands between two pieces of one number: `4111 - 1111`. */
 const WIDEST_GAP = 3;
+/** In the list `1. 415-555-0132` the 1 counts the lines. It is no country code. */
+const LIST_NUMBER = /^1[.)]\s/;
 
 /** How another copy of this value can read. None, if the rules find every copy. */
 function spellings({ type, value }: Span): readonly string[] {
@@ -152,6 +154,7 @@ function repeatSpans(text: string, found: readonly Span[]): Span[] {
   let covered = 0;
   return words.flatMap(({ start }, i) => {
     if (start < covered) return [];
+    if (LIST_NUMBER.test(text.slice(start, start + 3))) return [];
     const next = words.slice(i, i + LONGEST_NUMBER);
     const copy = copyAt(text, start, next, typeOf);
     if (copy === undefined) return [];
