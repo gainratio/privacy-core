@@ -334,20 +334,38 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
   ],
 ];
 
-/** Private values the detector sends, by kind, and why. docs/DETECTION.md lists these. */
+/**
+ * Private values the detector sends, by kind, and why. Each one is an example on
+ * docs/DETECTION.md. If it can't be one there, the last entry is what the page says instead.
+ */
 export const MISSED: ReadonlyArray<
-  readonly [EntityType | "OTHER", string, string]
+  readonly [EntityType | "OTHER", string, string, string?]
 > = [
   ["CARD", "Card: «4111 1111 1111 1112»", "a typo fails the check digit"],
   ["CARD", "Use «4111, 1111, 1111, 1111».", "lists of numbers look like this"],
-  ["CARD", "It was:\n«4111  1111  1111  1111»", "so do rows of a table"],
+  [
+    "CARD",
+    "It was:\n«4111  1111  1111  1111»",
+    "so do rows of a table",
+    "not at the start of a line: that could be a row of a table",
+  ],
   ["CARD", "Use «4111.1111 1111.1111».", "the gaps differ, and no label"],
   ["CARD", "«4111&nbsp;1111&nbsp;1111&nbsp;1111»", "web page code in between"],
   ["SSN", "It is «912701234».", "without a label, only a number SSNs can have"],
   ["SSN", "It is «123-456789».", "without a label, it could be a part number"],
   ["SSN", "It is «123-45.6789».", "the gaps differ"],
-  ["SSN", "It is «123  45  6789».", "columns of a table look like this"],
-  ["SSN", "It is «123 45\n6789».", "so do two rows of one"],
+  [
+    "SSN",
+    "It is «123  45  6789».",
+    "columns of a table look like this",
+    "Two spaces, or a line that ends after a space, could be the gap in a table",
+  ],
+  [
+    "SSN",
+    "It is «123 45\n6789».",
+    "so do two rows of one",
+    "Two spaces, or a line that ends after a space, could be the gap in a table",
+  ],
   ["SSN", "SSN ending in «6789»", "could be a year or an amount"],
   [
     "EMAIL",
@@ -380,7 +398,7 @@ export const MISSED: ReadonlyArray<
   ["ACCOUNT", "Account number for Maria: «000123456789»", "words in between"],
   [
     "ACCOUNT",
-    "My account «1234 5678 9012» is closed.",
+    "Account «1234 5678 9012»",
     "a row of a table looks like this: Savings account 4500 3200",
   ],
   ["ACCOUNT", "Kontonummer: «000123456789»", "labels have to be in English"],
@@ -390,6 +408,7 @@ export const MISSED: ReadonlyArray<
     "ACCOUNT",
     "Account  Routing\n«000123456789»  «021000021»",
     "labels in a header row",
+    "not at the top of a column",
   ],
   ["AMOUNT", "I paid «1,482.10».", "no currency"],
   ["AMOUNT", "I paid «1500$».", "shell prompts end like this: bash-5.3$"],

@@ -10,19 +10,19 @@ example in the table against both.
 
 | Value | Hidden | Sent as it is |
 | --- | --- | --- |
-| Card number | `4111 1111 1111 1111`, `4111-1111-1111-1111`, `4111111111111111`, `3782 822463 10005`, `41111111 11111111`. From the next version: `Visa4111111111111111`, `4111.1111.1111.1111`, `4111/1111/1111/1111`, `4111_1111_1111_1111`, `Card: 4111, 1111, 1111, 1111` | `4111 1111 1111 1112`, `4111, 1111, 1111, 1111`, `4111&nbsp;1111&nbsp;1111&nbsp;1111` |
+| Card number | `4111 1111 1111 1111`, `4111-1111-1111-1111`, `4111111111111111`, `3782 822463 10005`, `41111111 11111111`. From the next version: `Visa4111111111111111`, `4111.1111.1111.1111`, `4111/1111/1111/1111`, `4111_1111_1111_1111`, `Card: 4111, 1111, 1111, 1111` | `4111 1111 1111 1112`, `4111, 1111, 1111, 1111`, `4111.1111 1111.1111`, `4111&nbsp;1111&nbsp;1111&nbsp;1111` |
 | Email address | `ada@example.com`, `josé.álvarez@example.com`, `kontakt@münchen-bank.example`. From the next version: `sean.o'brien@example.com`, `ada (at) example.com`, `ada[at]example[dot]com`, `ada%40example.com` | `ada at example dot com`, `ada @ example.com`, `"ada l"@example.com`, `ada@localhost` |
-| Social Security number | `123-45-6789`, `123 45 6789`, `123.45.6789`, `123456789`, `912-70-1234`. From the next version: `SSN123-45-6789`, `123 - 45 - 6789`, `123/45/6789`, `SSN: 123 456 789`, `Tax ID: 912701234` | `123-45.6789`, `123-456789`, `912701234` |
-| Phone number | `(415) 555-0132`, `(415)555-0132`, `415-555-0132`, `415.555.0132`, `415 555 0132`, `+1 415 555 0132`. From the next version: `+14155550132`, `(415) 5550132`, `415-5550132`, `Phone: 4155550132`, `+44 20 7946 0958` | `4155550132`, `415 5550132`, `555-0132`, `123-456-7890`, `020 7946 0958` |
+| Social Security number | `123-45-6789`, `123 45 6789`, `123.45.6789`, `123456789`, `912-70-1234`. From the next version: `SSN123-45-6789`, `123 - 45 - 6789`, `123/45/6789`, `SSN: 123 456 789`, `Tax ID: 912701234` | `123-45.6789`, `123-456789`, `912701234`, `SSN ending in 6789` |
+| Phone number | `(415) 555-0132`, `(415)555-0132`, `415-555-0132`, `415.555.0132`, `415 555 0132`, `+1 415 555 0132`. From the next version: `+14155550132`, `(415) 5550132`, `415-5550132`, `Phone: 4155550132`, `+44 20 7946 0958` | `4155550132`, `415 5550132`, `415/555-0132`, `555-0132`, `123-456-7890`, `020 7946 0958` |
 | International bank account number (IBAN) | `GB82 WEST 1234 5698 7654 32`, `GB82WEST12345698765432`. From the next version: `gb82west12345698765432`, `GB82-WEST-1234-5698-7654-32` | `GB82 WEST 1234 5698 7654 33` |
-| Account number | `Account number: 000123456789`. From the next version: `Account Number: 000123456789`, `account number: 000123456789`, `Account number 000123456789`, `Account number: 0001 2345 6789`, `Acct: 000123456789` | `000123456789`, `Account number: 12345`, `Account 1234 5678 9012`, `Kontonummer: 000123456789` |
+| Account number | `Account number: 000123456789`. From the next version: `Account Number: 000123456789`, `account number: 000123456789`, `Account number 000123456789`, `Account number: 0001 2345 6789`, `Acct: 000123456789` | `000123456789`, `Account number: 12345`, `Account ending in 6789`, `Account 1234 5678 9012`, `Kontonummer: 000123456789` |
 | Routing number | `Routing number: 021000021`. From the next version: `Routing Number: 021000021`, `routing number: 021000021`, `ABA 021000021` | `021000021` |
-| Amount | `$1,482.10`, `$482.10`, `$1,482`, `$45`. From the next version: `$1500`, `$1482.10`, `$85K`, `$1.5 million`, `€50`, `EUR 30 000`, `1500 dollars` | `1,482.10`, `1500$`, `$-45.00`, `20 bucks` |
-| Date | `01/14/2026`, `14/01/2026`. From the next version: `1/14/2026`, `01/14/26`, `01-14-2026`, `2026-01-14`, `January 14, 2026`, `14 Jan 2026` | `2026/01/14`, `03-07-85`, `January 14`, `January 1990` |
+| Amount | `$1,482.10`, `$482.10`, `$1,482`, `$45`. From the next version: `$1500`, `$1482.10`, `$85K`, `$1.5 million`, `€50`, `EUR 30 000`, `1500 dollars` | `1,482.10`, `1500$`, `$-45.00`, `$ (1,482.10)`, `20 bucks` |
+| Date | `01/14/2026`, `14/01/2026`. From the next version: `1/14/2026`, `01/14/26`, `01-14-2026`, `2026-01-14`, `January 14, 2026`, `14 Jan 2026` | `2026/01/14`, `20260114`, `Jan-14-2026`, `03-07-85`, `07.03.85`, `January 14`, `January 1990` |
 | Any of these in other digits | From the next version: `４１１１ １１１１ １１１１ １１１１`, `٤١١١ ١١١١ ١١١١ ١١١١` | `𝟒𝟏𝟏𝟏 𝟏𝟏𝟏𝟏 𝟏𝟏𝟏𝟏 𝟏𝟏𝟏𝟏` |
 | Person's name | `Ada Lovelace`, `Grace Hopper`, `Alan Turing` | `Maria Lopez`, and every other name |
 | Shop | `Whole Foods`, `Starbucks`, `Amazon`, `Walmart`, `Costco` | `Corner Bakery`, and every other shop |
-| Anything else | nothing | `12 Main Street, Springfield`, and all other words and numbers |
+| Anything else | nothing | `12 Main Street, Springfield`, `CVV 123, expires 12/27`, `EIN 12-3456789`, `Passport X1234567`, `Sort code 20-00-00`, and all other words and numbers |
 
 A number that is split over the cells of a table is sent too, and one that runs over the end
 of a line often is. From the next version: a card that runs over the end of a line is found if
@@ -112,11 +112,12 @@ tables and order numbers.
   `[dot]` need their brackets. `%40` is how an `@` is written in a web address.
 - **Social Security numbers** can have any digits when they are written with separators, so
   tax ID numbers (ITINs) are hidden too. The separator can be a hyphen, a dash, a dot or a
-  space, but the same one both times. Without separators, a number is hidden only if it
-  could be a real one: it doesn't start with 000, 666 or 9, and the other two parts are not
-  all zeros. A nine-digit number that is something else is hidden too if it fits. From the
-  next version: a slash or an underscore works too, the marks can have spaces around them,
-  and a line can end after a dash. After a label such as `SSN`, `ITIN`, `Tax ID` or
+  space, but the same one both times. Two spaces, or a line that ends after a space, could be
+  the gap in a table, so such a number is sent. Without separators, a number is hidden only
+  if it could be a real one: it doesn't start with 000, 666 or 9, and the other two parts are
+  not all zeros. A nine-digit number that is something else is hidden too if it fits. From
+  the next version: a slash or an underscore works too, the marks can have spaces around
+  them, and a line can end after a dash. After a label such as `SSN`, `ITIN`, `Tax ID` or
   `Social Security number`, any nine digits are hidden, in any groups.
 - **Phone numbers** have ten digits, with a space, dot or hyphen between the groups. After
   a bracket it can be left out. `+1` in front is fine. Without brackets, the area code and
@@ -137,7 +138,8 @@ tables and order numbers.
   amount, so it is sent. From the next version: the label can be `Account`, `Acct`, `A/C`,
   `Routing` or `ABA`, in capitals or not, with or without "number", "no." or a colon. The
   number can be in groups, and up to three letters can touch it. Labels have to be in
-  English and come right before the number, and each one covers a single number.
+  English and come right before the number, not at the top of a column. Each one covers a
+  single number.
 - **Gaps.** From the next version: after a label or a `+`, and in an IBAN, up to three
   spaces, dots, dashes, slashes or underscores can stand between two groups, as in
   `Account number: 0001 - 2345 - 6789`. A full stop with a space behind it ends the number,

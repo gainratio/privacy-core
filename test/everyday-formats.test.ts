@@ -37,6 +37,13 @@ function sendable(line: string, type: EntityType): string {
   return line.replace(secret, () => `[${type}_${++count}]`);
 }
 
+/** A page from docs/, without its line breaks. */
+const page = (file: string) =>
+  readFileSync(new URL(`../docs/${file}`, import.meta.url), "utf8").replace(
+    /\s+/g,
+    " ",
+  );
+
 const sent = async (text: string) =>
   (await redactForEgress(text, new Vault())).redactedText;
 
@@ -185,18 +192,25 @@ function hides(find: (text: string) => Span[], line: string): boolean {
 }
 
 describe("what the page says is still sent", () => {
-  it.each(MISSED)("%s: %s (%s)", (_, line) => {
+  const missed = MISSED.map(([kind, line, why, inWords]) => ({
+    kind,
+    line,
+    why,
+    inWords,
+  }));
+
+  it.each(missed)("$kind: $line ($why)", ({ line, inWords }) => {
     expect(hides(detect, line)).toBe(false);
+    const privatePart = line.replace(/^[^«]*«|»[^»]*$/g, "");
+    const examples = [typed(line), privatePart].map((text) => `\`${text}\``);
+    const written = inWords ? [inWords] : examples;
+    expect(
+      written.filter((text) => page("DETECTION.md").includes(text)),
+    ).not.toEqual([]);
   });
 });
 
 describe("the count, before (0.3.2) and after", () => {
-  const page = (file: string) =>
-    readFileSync(new URL(`../docs/${file}`, import.meta.url), "utf8").replace(
-      /\s+/g,
-      " ",
-    );
-
   it("of private values hidden whole", () => {
     const kinds = new Map<string, readonly string[]>([
       ...HIDDEN,
