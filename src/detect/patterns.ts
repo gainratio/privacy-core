@@ -345,8 +345,8 @@ function withCountry(value: number, match: string): boolean {
  * so here the country has to be in the registry and its length has to be right
  * before mod-97 is even tried.
  *
- * The look at the first four characters is for Safari, which otherwise tries all 89
- * countries at every word.
+ * The look at the first four characters is for older versions of Safari's engine. The one
+ * in Bun 1.3.5 tries all 89 countries at every word without it.
  */
 const IBAN_OF_ANY_COUNTRY = Object.entries(IBAN_LENGTHS)
   .map(([country, length]) => {
