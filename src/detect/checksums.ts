@@ -42,7 +42,7 @@ const IBAN_SHAPE = /^[A-Z]{2}\d{2}[A-Z0-9]{1,30}$/;
  * candidates are tested at every group start of hostile input.
  */
 export function ibanValid(raw: string): boolean {
-  const s = raw.replace(/\s+/g, "").toUpperCase();
+  const s = raw.replace(/[^A-Z0-9]/gi, "").toUpperCase();
   if (!IBAN_SHAPE.test(s)) return false;
   let value = 0;
   for (let i = 4; i < s.length + 4; i++) {

@@ -119,6 +119,100 @@ function regexSpans(text: string, rule: Rule): Span[] {
   return out;
 }
 
+/** One number however it is spaced. An amount is not: `1500` can be anything. */
+const NUMBERS: ReadonlySet<EntityType> = new Set<EntityType>([
+  "CARD",
+  "IBAN",
+  "SSN",
+  "ACCOUNT",
+  "ROUTING",
+  "PHONE",
+]);
+
+/** An IBAN is the longest number, so no copy has more letters and digits than this. */
+const LONGEST_NUMBER = 34;
+/** What stands between two pieces of one number: `4111 - 1111`. */
+const WIDEST_GAP = 3;
+
+/** How another copy of this value can read. None, if the rules find every copy. */
+function spellings({ type, value }: Span): readonly string[] {
+  // The date rule passes over web addresses. A copy there reads just the same.
+  if (type === "DATE") return [value];
+  if (!NUMBERS.has(type)) return [];
+  const number = value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  if (type !== "PHONE") return [number];
+  const national = number.replace(/^1(?=\d{10}$)/, "");
+  return [national, `1${national}`];
+}
+
+/** Looks a spelling up. */
+type TypeOf = (spelling: string) => EntityType | undefined;
+
+/** One run of letters and digits. */
+interface Word {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The longest copy of a known value that begins at `start`, with the first word. */
+function copyAt(
+  text: string,
+  start: number,
+  words: readonly Word[],
+  typeOf: TypeOf,
+): Span | undefined {
+  let copy: Span | undefined;
+  let joined = "";
+  let end = start;
+  for (const word of words) {
+    joined += word.text;
+    const apart = word.start - end > WIDEST_GAP;
+    if (apart || joined.length > LONGEST_NUMBER) break;
+    end = word.end;
+    const value = text.slice(start, end);
+    const type = typeOf(joined) ?? typeOf(value);
+    if (type) copy = { type, value, start, end };
+  }
+  return copy;
+}
+
+/**
+ * Every other copy of a value that was found. The second time it may have no label, or
+ * a style no rule knows (`4111_1111_1111_1111`), and somebody who sees one label
+ * believes the number is hidden.
+ *
+ * A copy begins and ends where a word does: `0123456789A` is left alone when 123456789
+ * is known. Each word starts at most `LONGEST_NUMBER` lookups, so this is linear.
+ */
+function repeatSpans(text: string, found: readonly Span[]): Span[] {
+  // Reversed, because the last entry wins and the first span has the best type.
+  const known = new Map(
+    found
+      .flatMap((span) => spellings(span).map((s) => [s, span.type] as const))
+      .reverse(),
+  );
+  if (known.size === 0) return [];
+  // Most pieces of a text have the wrong length, and that is quicker to see.
+  const lengths = new Set(Array.from(known.keys(), (key) => key.length));
+  const typeOf: TypeOf = (spelling) =>
+    lengths.has(spelling.length) ? known.get(spelling) : undefined;
+  const words = Array.from(text.matchAll(/[A-Za-z0-9]+/g), (m) => ({
+    text: m[0].toUpperCase(),
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
+  let covered = 0;
+  return words.flatMap(({ start }, i) => {
+    if (start < covered) return [];
+    const next = words.slice(i, i + LONGEST_NUMBER);
+    const copy = copyAt(text, start, next, typeOf);
+    if (copy === undefined) return [];
+    covered = copy.end;
+    return [copy];
+  });
+}
+
 /**
  * Merge overlapping spans into their UNION, keeping a sorted, disjoint set.
  *
@@ -169,10 +263,10 @@ function mergeOverlaps(text: string, spans: readonly Span[]): Span[] {
  * Roadmap).
  */
 export function detect(text: string): Span[] {
-  const all = [
+  const found = [
     ...RULES.flatMap((r) => regexSpans(text, r)),
     ...dictSpans(text, "MERCHANT", MERCHANTS),
     ...dictSpans(text, "NAME", NAMES),
   ];
-  return mergeOverlaps(text, all);
+  return mergeOverlaps(text, [...found, ...repeatSpans(text, found)]);
 }

@@ -13,6 +13,7 @@ import type { Vault } from "./vault.js";
  * it would be indistinguishable from vault tokens after redaction.
  */
 const PLACEHOLDER_SHAPE = /\[[A-Z]+_\d+\]/;
+const PLACEHOLDERS = new RegExp(PLACEHOLDER_SHAPE, "g");
 
 /** Maximum input size keeps synchronous detection bounded on the browser thread. */
 export const MAX_REDACTION_INPUT_BYTES = 512 * 1024;
@@ -52,24 +53,29 @@ function survivesAsToken(out: string, value: string): boolean {
   return standalone.test(out);
 }
 
+/** A word: a run of letters and digits, the same ones `survivesAsToken` looks at. */
+const WORD = /[A-Za-z0-9]+/g;
+
 /**
  * Fail closed if any detected value survived as a standalone token in the
- * redacted output. The span-by-span rebuild only removes the ranges the
- * detector matched, so a value that recurs where the ruleset did not
- * independently match it (a duplicate copy of a label-gated ACCOUNT/ROUTING
- * number) can slip through. A detected value is one the tool already vaulted as
+ * redacted output. `detect` covers every copy of a value it found, so this is the
+ * net underneath it: the span-by-span rebuild only removes the ranges the
+ * detector returned. A detected value is one the tool already vaulted as
  * PII; emitting a verbatim standalone copy would leak it, so refuse rather than
  * send. A value that survives only as a substring of a longer alphanumeric
  * token (a benign order id / tracking number) is NOT a leak and does not refuse.
  */
 function assertNoResidual(out: string, spans: readonly Span[]): void {
-  // One boundary-aware scan per DISTINCT value: an amount-heavy paste repeats
-  // the same few values across many spans, and the check used to recompile and
-  // re-scan the whole output once per span (quadratic on a 512 KiB input).
+  // Each search reads the whole output, so search once per DISTINCT value, and only
+  // for a value that can be there: one whose every word is, outside the placeholders.
+  // Almost none are, which keeps a text with 50,000 different amounts in it fast.
+  const left = new Set(out.replace(PLACEHOLDERS, " ").match(WORD));
   const checked = new Set<string>();
   for (const s of spans) {
     if (checked.has(s.value)) continue;
     checked.add(s.value);
+    const words = Array.from(s.value.matchAll(WORD), ([word]) => word);
+    if (!words.every((word) => left.has(word))) continue;
     if (survivesAsToken(out, s.value)) {
       throw new ResidualValueError(
         `a detected ${s.type} value survived redaction and would cross the wire ` +

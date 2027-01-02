@@ -1,6 +1,49 @@
 import type { EntityType } from "../types.js";
 import { IBAN_LENGTHS, ibanValid, luhnValid, ssnValid } from "./checksums.js";
 
+/** What people put between the groups of one number: a space, a dot or any dash. */
+const GAP = String.raw`[\p{Zs}.\p{Pd}\u2212]`;
+const GAP_OR_SLASH = String.raw`[\p{Zs}./\p{Pd}\u2212]`;
+
+/**
+ * A number that is private because of the word in front of it: `Account number:
+ * 000123456789`, `acct # 000123456789`, `accountNumber=000123456789`. "Number" or
+ * "no.", the word "is", and any marks, spaces and line breaks may stand in between.
+ * Another word or the end of a sentence may not: that number belongs to something
+ * else. Only the named `value` is hidden.
+ *
+ * Linear: a run of marks is read once, from the label before it, because a label is
+ * made of letters and a mark never is.
+ */
+function labelled(label: string, value: string): RegExp {
+  // `Account number,000123456789` is a line of a CSV file, so a comma with no space
+  // after it counts as a mark.
+  const mark = String.raw`(?:[^\p{L}\p{N}.,;!?]|,(?=\S))`;
+  const numberWord = String.raw`(?:[\s_.-]{0,2}(?:numbers?|num|nos?|id)\.?)?`;
+  return new RegExp(
+    String.raw`(?:${label})\.?${numberWord}${mark}*?(?:is${mark}+?)?(?<value>${value})`,
+    "giu",
+  );
+}
+
+/** A short label is a word of its own. `acc` is in many a commit hash: `5f095acc7219`. */
+const OWN_WORD = String.raw`(?<![\p{L}\d])`;
+/** "Total accounts" and "took into account" count things; they are not labels. */
+const ACCOUNT_LABEL = String.raw`(?<!into\s)account|${OWN_WORD}(?:acct|acc|a/c)`;
+const ROUTING_LABEL = String.raw`routing(?:[\s_-]transit)?|${OWN_WORD}(?:aba|rtn)`;
+const TAX_ID_LABEL = String.raw`ssn|itin|${OWN_WORD}tin|tax(?:payer)?[\s_-]?id(?:entification)?|social[\s_-]?security`;
+
+/**
+ * 6 to 17 digits in a row, or 6 to 24 in groups, with up to three letters on either
+ * end (`X12-345678`). Five or fewer digits could be a year or an amount. After eight
+ * in a row a space ends the number: in `000123456789 12 items` the 12 is not part of
+ * it. Eighteen or more in a row is not a bank account.
+ */
+const ACCOUNT_NUMBER = String.raw`[A-Z]{0,3}(?!\d{18})(?:\d{8,17}(?!\p{Pd}?\d)|\d(?:${GAP}?\d){5,23}(?!\d))[A-Z]{0,3}`;
+
+/** Nine digits, however they are grouped: an SSN, an ITIN or a routing number. */
+const NINE_DIGITS = String.raw`\d(?:${GAP}{0,3}\d){8}(?!\d)`;
+
 /**
  * Email, Unicode-aware. `\w` is ASCII-only in JavaScript, so the previous
  * `\b[\w.+-]+@…` recognizer matched only the ASCII TAIL of an address with an
@@ -11,20 +54,22 @@ import { IBAN_LENGTHS, ibanValid, luhnValid, ssnValid } from "./checksums.js";
  *
  * `\b` is also ASCII-only, so the edges are asserted explicitly instead: a
  * lookbehind stops a match starting mid-address, and the domain must END on an
- * alphanumeric so a sentence's trailing period is not swallowed. Neither
- * quantifier is nested inside another, so the pattern is linear — the separator
- * (`@`, `.`) can never be consumed by the run beside it, which is the ambiguity
- * a backtracking blow-up needs.
+ * alphanumeric so a sentence's trailing period is not swallowed.
+ *
+ * An apostrophe or `&` may join two parts of the name (`sean.o'brien@…`, `r&d@…`),
+ * never open it, so a quoted address keeps its quotes. Three joins at most: that
+ * bounds how often one run is read again, and no run can take the character that
+ * ends it (`'`, `@`, `.`), so the pattern is linear.
  */
 const EMAIL_RE =
-  /(?<![\p{L}\p{M}\p{N}_.+-])[\p{L}\p{M}\p{N}_.+-]+@[\p{L}\p{M}\p{N}_-]+\.[\p{L}\p{M}\p{N}_.-]*[\p{L}\p{M}\p{N}_]/gu;
+  /(?<![\p{L}\p{M}\p{N}_.+-])[\p{L}\p{M}\p{N}_.+-]+(?:['\u2019&][\p{L}\p{M}\p{N}_.+-]+){0,3}@[\p{L}\p{M}\p{N}_-]+\.[\p{L}\p{M}\p{N}_.-]*[\p{L}\p{M}\p{N}_]/gu;
 
 /**
  * US SSN / ITIN written with separators: `123-45-6789`, `123 45 6789`, and the
  * same shape with any ONE consistent separator — a dot, any whitespace
- * (NBSP included), or any Unicode dash (U+2010-U+2015, U+2212 minus). The
- * back-reference `\1` makes the second separator repeat the first, so a mixed
- * `123-45.6789` is not taken.
+ * (NBSP included), or any Unicode dash. The back-reference `\1` makes the second
+ * separator repeat the first, so a mixed `123-45.6789` is not taken. A word may
+ * touch it (`SSN123-45-6789`); another digit may not.
  *
  * Deliberately NOT gated on `ssnValid`. v0.2.2 redacted every dashed
  * `ddd-dd-dddd`, and the SSA issuance rules would drop real identifiers written
@@ -33,7 +78,7 @@ const EMAIL_RE =
  * separators is still an identifier far more often than it is anything else.
  * The separators are what make the shape specific enough on their own.
  */
-const SSN_SEPARATED_RE = /\b\d{3}([-.\s\u2010-\u2015\u2212])\d{2}\1\d{4}\b/g;
+const SSN_SEPARATED_RE = /(?<!\d)\d{3}([\s.\p{Pd}\u2212])\d{2}\1\d{4}(?!\d)/gu;
 
 /**
  * US SSN written as a bare 9-digit run: `123456789`. Gated on `ssnValid` (SSA
@@ -44,51 +89,75 @@ const SSN_SEPARATED_RE = /\b\d{3}([-.\s\u2010-\u2015\u2212])\d{2}\1\d{4}\b/g;
 const SSN_BARE_RE = /\b\d{9}\b/g;
 
 /**
- * NANP phone number, in two branches.
+ * NANP phone number, by what marks it as one. Every branch ends at `(?!\d)`, so a
+ * number glued to its extension (`415-555-0132x12`) is still hidden, while the
+ * middle of a longer digit run never is.
  *
- * Both branches end at `(?!\d)` rather than `\b`, so a number glued to its
- * extension (`415-555-0132x12`) is still redacted, while the middle of a longer
- * digit run never is.
+ * - Parentheses: `(415) 555-0132`, `(415)5550132`, with an optional `+1`/`1` that
+ *   may be glued on. The parentheses already mark the area code, so any digits do;
+ *   v0.2.2 matched `(123) 456-7890` and `(415) 155-0132` too.
+ * - `+1`: `+14155550132`, `+1 415-5550132`. Again any digits do.
+ * - Two gaps: `415-555-0132`, `415 - 555 - 0132`, `1-415-555-0132`. Nothing else
+ *   marks these, so the area and exchange codes must start `2-9` (the NANP rule),
+ *   which stops dotted decimals, IPs and version strings from reading as phones.
+ * - One gap: `415-5550132`. Not a dot, because `628.3185307` is a decimal. Not when
+ *   more digits follow a dash, because `302-2345678-1234567` is an order. And not
+ *   after a letter, because `8994c752 6340628f` is two commit hashes.
  *
- * Parenthesized: `(415) 555-0132`, with an optional `+1`/`1` country code that
- * may be glued to the parenthesis (`+1(415) 555-0132`) and any single
- * whitespace character — including NBSP, tab or newline — or `-`/`.` after the
- * `)`. The parentheses already mark the area code, so no digit-class rule is
- * applied here: this branch is a superset of the v0.2.2 `(\d{3})\s?\d{3}-\d{4}`
- * recognizer, which matched `(123) 456-7890` and `(415) 155-0132` too.
- *
- * Unparenthesized: `415-555-0132`, `212.555.0187`, `+1 646 555 0143`. Separators
- * may be `-`, `.` or a space. Here the area and exchange codes must start `2-9`
- * (the NANP rule) — that is what stops dotted decimals, IPs and version strings
- * from reading as phone numbers when nothing else marks the shape.
- *
- * A separator or parentheses are REQUIRED: a bare `4155550132` is not matched,
- * because a 10-digit run with no formatting is indistinguishable from an order
- * or reference number. That limit is stated in the README coverage table.
+ * A bare `4155550132` is indistinguishable from an order or reference number. It
+ * takes a label: see `PHONE_LABEL`.
  */
-const PHONE_RE =
-  /(?:(?<!\d)\+?1[-. ]?)?\(\d{3}\)[-.\s]?\d{3}[-. ]\d{4}(?!\d)|(?<!\d)(?:\+?1[-. ])?[2-9]\d{2}[-. ][2-9]\d{2}[-. ]\d{4}(?!\d)/g;
+const PHONE_GAP = String.raw`(?:\p{Zs}\p{Pd}\p{Zs}|${GAP})`;
+const PHONE_RE = new RegExp(
+  [
+    String.raw`(?:(?<!\d)\+?1${GAP}?)?\(\d{3}\)(?:\s|${GAP}){0,3}\d{3}${GAP}{0,3}\d{4}(?!\d)`,
+    String.raw`(?<!\d)\+1${GAP}{0,3}\d{3}${GAP}{0,3}\d{3}${GAP}{0,3}\d{4}(?!\d)`,
+    String.raw`(?<!\d)(?:\+?1${PHONE_GAP})?[2-9]\d{2}${PHONE_GAP}[2-9]\d{2}${PHONE_GAP}\d{4}(?!\d)`,
+    String.raw`${OWN_WORD}[2-9]\d{2}[\p{Zs}\p{Pd}][2-9]\d{6}(?!\d|\p{Pd}\d)`,
+  ].join("|"),
+  "gu",
+);
+
+/**
+ * A phone number of any other country, written with its `+`: `+44 20 7946 0958`,
+ * `+442079460958`, `+44 (0)20 7946 0958`, `+49 30/1234567`. Without the `+`, the
+ * national formats of 200 countries look like any other number.
+ */
+const PHONE_ABROAD_RE = new RegExp(
+  String.raw`(?<!\d)\+(?:7|[2-9]\d{1,2})${GAP_OR_SLASH}?(?:\(\d{1,4}\)${GAP_OR_SLASH}?)?\d(?:${GAP_OR_SLASH}?\d){6,11}(?!\d)`,
+  "gu",
+);
+
+/** "iPhone 15" is a product. */
+const PHONE_LABEL = String.raw`(?<!\bi)phone|${OWN_WORD}(?:tel|mobile|cell|fax)`;
+const PHONE_NUMBER = String.raw`(?:\(\d{1,5}\)${GAP}{0,2})?(?:\d{7,15}(?!\p{Pd}?\d)|\d(?:${GAP_OR_SLASH}?\d){6,14}(?!\d))`;
+
+/** People also say "call 12" and "text 7", so after these a number needs its area code. */
+const CALL_LABEL = String.raw`${OWN_WORD}(?:call|text|reach)(?:\s(?:me|us))?(?:\s(?:at|on))?`;
+const FULL_PHONE_NUMBER = String.raw`\d{10,15}(?!\d)`;
 
 /**
  * Payment card number, in the layouts cards are printed and typed in:
  *
  * - unseparated, 13-19 digits: `4111111111111111`;
- * - 4-digit groups with ONE consistent separator (`\1`): `4111 1111 1111 1111`,
- *   `4111-1111-1111-1111`, a short last group for 13-15 digits
+ * - 4-digit groups: `4111 1111 1111 1111`, a short last group for 13-15 digits
  *   (`4222 2222 2222 2`), or one trailing 1-3 digit group for 17-19;
- * - Amex/Diners 4-6-5 / 4-6-4, again with one consistent separator (`\2`):
- *   `3782 822463 10005`.
+ * - Amex/Diners 4-6-5 / 4-6-4: `3782 822463 10005`.
  *
- * The previous `(?:\d[ -]?){13,19}` accepted any 13-19 digits with optional
- * separators ANYWHERE, so it glued a phone's last four, an SSN's serial or a
- * reference number onto the front of a real card, failed Luhn on the result,
- * and let the whole card through. Requiring real card grouping means a
- * neighbouring digit run can join a candidate only as a complete 4-digit group
- * with the same separator — and `detect()` still tries every later start. Luhn
- * gates every candidate; every quantifier is bounded, so the pattern is linear.
+ * Between groups there can be up to three spaces, dots, slashes or dashes, the same
+ * every time (`\1`, `\2`). A word may touch the card (`Visa4111…`, `…1111exp12/27`),
+ * but not one that already has a digit in it: that is a hash or a part number.
+ *
+ * The number has to start the way card numbers do: 3 to 6, or 22 to 27 for newer
+ * Mastercards. That keeps rows of years out. `CARD_LOOSE_RE` still takes any start,
+ * but only with single spaces or hyphens. Luhn gates every candidate, and every
+ * quantifier is bounded, so the pattern is linear.
  */
-const CARD_RE =
-  /\b(?:\d{13,19}|\d{4}([ -])\d{4}\1\d{4}\1(?:\d{4}(?:\1\d{1,3})?|\d{1,3})|\d{4}([ -])\d{6}\2\d{4,5})\b/g;
+const CARD_GAP = `${GAP_OR_SLASH}{1,3}`;
+const CARD_RE = new RegExp(
+  String.raw`(?=[3-6]|2[2-7])(?<!\d[A-Za-z_]*)(?:\d{13,19}|\d{4}(${CARD_GAP})\d{4}\1\d{4}\1(?:\d{4}(?:\1\d{1,3})?|\d{1,3})|\d{4}(${CARD_GAP})\d{6}\2\d{4,5})(?!\d)`,
+  "gu",
+);
 
 /**
  * The v0.2.2 card recognizer, kept beside `CARD_RE`: 13-19 digits with an
@@ -105,15 +174,30 @@ const CARD_RE =
  */
 const CARD_LOOSE_RE = /\b(?:\d[ -]?){12,18}\d\b/g;
 
+/** A Luhn sum counts every second digit, from the last one back, like this. */
+const doubled = (digit: number) => (digit > 4 ? digit * 2 - 9 : digit * 2);
+
 /**
- * Lengths of the shorter candidates worth retrying when an accept-gate rejects
- * `match`, longest first: every prefix that closes a word inside the match.
+ * Card retry candidates, longest first: the prefixes of a rejected `match` that end
+ * where a group ends, have a card's 13 digits and pass Luhn.
+ *
+ * One pass, like `ibanCandidates`. A further digit moves the doubling along by one, so
+ * two sums are kept, one of them for a number that ends here and one for a number that
+ * goes on, and each digit swaps them. Testing every prefix from scratch took seconds
+ * on a long list of single digits.
  */
-function wordClosingPrefixes(match: string): number[] {
+function cardCandidates(match: string): number[] {
   const out: number[] = [];
-  for (let end = match.length - 1; end > 0; end--) {
-    if (/\w/.test(match.charAt(end - 1)) && !/\w/.test(match.charAt(end))) {
-      out.push(end);
+  let digits = 0;
+  let endsHere = 0;
+  let goesOn = 0;
+  for (let i = 0; i < match.length; i++) {
+    const digit = match.charCodeAt(i) - 48;
+    if (digit >= 0 && digit <= 9) {
+      [endsHere, goesOn] = [goesOn + digit, endsHere + doubled(digit)];
+      digits++;
+    } else if (digits >= 13 && endsHere % 10 === 0) {
+      out.unshift(i);
     }
   }
   return out;
@@ -181,6 +265,73 @@ function withCountry(value: number, match: string): boolean {
   return check % 97 === 1;
 }
 
+/**
+ * An IBAN in small letters, with dots, dashes or wide gaps, or stuck to the word
+ * IBAN. English text in any case can look like one (`it26 people came to see us`),
+ * so here the country has to be in the registry and its length has to be right
+ * before mod-97 is even tried.
+ */
+const IBAN_ANY_STYLE_RE = new RegExp(
+  `(?:(?<![A-Z0-9])|(?<=IBAN))(?:${Object.entries(IBAN_LENGTHS)
+    .map(([country, length]) => {
+      const rest = length - 4; // the country's two letters and two check digits
+      return String.raw`${country}\d{2}(?:${GAP}{0,3}[A-Z0-9]){${rest}}`;
+    })
+    .join("|")})(?![A-Z0-9])`,
+  "giu",
+);
+
+/**
+ * An amount of money: `$1,482.10`, `$1500`, `$.99`, `€85K`, `$1.5 million`, `$50-100`,
+ * `USD 1,500`, and with the currency last, `1,500 USD`, `1500 dollars`, `50 €`. It is
+ * read to its last digit, so no `.5 million` and no `-100` is left behind. A letter
+ * only counts as "thousand" or "million" when it touches the number, so `$5 T-shirts`
+ * stays.
+ */
+const NUMBER = String.raw`\d+(?:[.,]\d+)*`;
+const MAGNITUDE = String.raw`(?:(?:\p{Zs}?(?:thousand|million|billion|trillion|mn|bn)|[kmbt])(?!\p{L}))?`;
+const TO_NUMBER = String.raw`(?:\p{Pd}${NUMBER})?${MAGNITUDE}`;
+const CURRENCY_CODE = "(?:USD|EUR|GBP)";
+const AMOUNT_RE = new RegExp(
+  [
+    String.raw`(?:\p{Sc}|(?<!\p{L})${CURRENCY_CODE})\p{Zs}*(?:${NUMBER}|\.\d+)${TO_NUMBER}`,
+    // In "3 €5 notes" the sign belongs to the 5.
+    String.raw`(?<![\d.,])${NUMBER}${TO_NUMBER}[\p{Zs}-]?(?:(?:${CURRENCY_CODE}|dollars?|euros?)(?!\p{L})|€(?!\d))`,
+  ].join("|"),
+  "giu",
+);
+
+/**
+ * A full date: a day, a month and a year.
+ *
+ * - `1/14/2026`: any digits, as `01/14/2026` always could.
+ * - `01/14/26`: the day and month have to be real, because `24/30/60` are frame rates.
+ *   `UTF-8/16/32`, `int8/16/32` and `8/16/32-bit` are left alone too.
+ * - `01-14-2026`, `14.01.2026`, `2026-01-14`: real ones again, and not joined to
+ *   anything, which is how versions, part numbers, file names and web addresses look.
+ *   `2026-01-14T10:00:00Z` is left: a machine wrote it, and logs are full of them.
+ */
+const DAY = "(?:0?[1-9]|[12][0-9]|3[01])";
+const MONTH = "(?:0?[1-9]|1[0-2])";
+const YEAR = "(?:19|20)[0-9]{2}";
+const DATE_RE = new RegExp(
+  [
+    String.raw`(?<!\d)\d{1,2}/\d{1,2}/\d{4}(?!\d)`,
+    String.raw`(?<!\d[/.]?|\p{L}|utf-)(?:${MONTH}/${DAY}|${DAY}/${MONTH})/\d{2}(?![/.]?\d|[\s-]?bit)`,
+    String.raw`(?<![\p{L}\d][-./]?)(?:${DAY}([-.])${DAY}\1${YEAR}|${YEAR}-${MONTH}-${DAY})(?![-./]?\d|T\d)`,
+  ].join("|"),
+  "giu",
+);
+
+/** The same with the month as a word: `Jan 14, 2026`, `14th of January 2026`, `14-Jan-26`. */
+const MONTH_NAME =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const DAY_TH = `${DAY}(?:st|nd|rd|th)?`;
+const DATE_IN_WORDS_RE = new RegExp(
+  String.raw`(?<![\p{L}\d])(?:${MONTH_NAME}\.?\s+${DAY_TH},?\s+${YEAR}|${DAY_TH}(?:\s+of)?[\s-]+${MONTH_NAME}\.?,?[\s-]+${YEAR}|${DAY}-${MONTH_NAME}-\d{2})(?!\d)`,
+  "giu",
+);
+
 /** A regex recognizer, optionally gated by a checksum/structure accept-test. */
 export interface Rule {
   readonly type: EntityType;
@@ -226,31 +377,37 @@ export const RULES: readonly Rule[] = [
     shorter: ibanCandidates,
   },
   {
+    type: "IBAN",
+    re: IBAN_ANY_STYLE_RE,
+    accept: ibanValid,
+    scan: "every-start",
+  },
+  {
     type: "CARD",
     re: CARD_RE,
     accept: luhnValid,
     scan: "every-start",
-    shorter: wordClosingPrefixes,
+    shorter: cardCandidates,
   },
   {
     type: "CARD",
     re: CARD_LOOSE_RE,
     accept: luhnValid,
     scan: "every-start",
-    shorter: wordClosingPrefixes,
+    shorter: cardCandidates,
   },
-  // Label-gated: the English label is what makes a bare digit run an
-  // identifier, so the named `value` group is what gets redacted. ACCOUNT takes
-  // 6-17 digits (US account numbers run up to 17); five or fewer would collide
-  // with years and amounts elsewhere in the text, which the residual guard then
-  // refuses to send.
-  { type: "ROUTING", re: /\bRouting number:\s*(?<value>\d{9})\b/g },
-  { type: "ACCOUNT", re: /\bAccount number:\s*(?<value>\d{6,17})\b/g },
+  { type: "DATE", re: DATE_RE },
+  { type: "DATE", re: DATE_IN_WORDS_RE },
+  { type: "ROUTING", re: labelled(ROUTING_LABEL, NINE_DIGITS) },
+  { type: "ACCOUNT", re: labelled(ACCOUNT_LABEL, ACCOUNT_NUMBER) },
+  { type: "SSN", re: labelled(TAX_ID_LABEL, NINE_DIGITS) },
   { type: "SSN", re: SSN_SEPARATED_RE },
   { type: "SSN", re: SSN_BARE_RE, accept: ssnValid },
   { type: "PHONE", re: PHONE_RE },
-  { type: "AMOUNT", re: /\$\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/g },
-  { type: "DATE", re: /\b\d{2}\/\d{2}\/\d{4}\b/g },
+  { type: "PHONE", re: PHONE_ABROAD_RE },
+  { type: "PHONE", re: labelled(PHONE_LABEL, PHONE_NUMBER) },
+  { type: "PHONE", re: labelled(CALL_LABEL, FULL_PHONE_NUMBER) },
+  { type: "AMOUNT", re: AMOUNT_RE },
 ] as const;
 
 /** The finance pack's merchant name set (deterministic dictionary lookup). */

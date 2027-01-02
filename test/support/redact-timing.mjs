@@ -1,10 +1,11 @@
-// Times `detect()` on repeated hostile units OUTSIDE Vitest's coverage
+// Times a whole redaction on repeated hostile units OUTSIDE Vitest's coverage
 // instrumentation. The perf guard in detection-regressions.test.ts spawns this
 // file as a plain Node child: V8 block coverage slows tight regex loops
 // several-fold and unevenly, so an absolute ceiling measured in-process would
 // either flake under `pnpm test` (coverage on) or be too loose to mean anything.
 //
-// Usage: node --experimental-strip-types detect-timing.mjs <size> <JSON units> <ceilingMs>
+// Usage: node --experimental-strip-types redact-timing.mjs <size> <JSON units> <ceilingMs>
+// A `#` in a unit becomes a running number, so that every value is a different one.
 // Prints one JSON object: { "<unit>": <best-of-3 milliseconds>, ... }. A run
 // already over the ceiling is reported as is instead of repeated, so a
 // quadratic regression fails fast with its real number.
@@ -27,20 +28,28 @@ register(
   `)}`,
 );
 
-const { detect } = await import(
-  new URL("../../src/detect/detector.ts", import.meta.url).href
-);
+const source = (file) =>
+  import(new URL(`../../src/${file}`, import.meta.url).href);
+const { redactForEgress } = await source("redact.ts");
+const { Vault } = await source("vault.ts");
+
+/** The unit again and again, up to `size` characters. */
+function repeated(unit, size) {
+  let text = "";
+  for (let i = 1; text.length < size; i++) text += unit.replace("#", i);
+  return text.slice(0, size);
+}
 
 const size = Number(process.argv[2]);
 const units = JSON.parse(process.argv[3]);
 const ceiling = Number(process.argv[4]);
 const timings = {};
 for (const unit of units) {
-  const input = unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
+  const input = repeated(unit, size);
   let fastest = Number.POSITIVE_INFINITY;
   for (let run = 0; run < 3; run++) {
     const started = performance.now();
-    detect(input);
+    await redactForEgress(input, new Vault());
     fastest = Math.min(fastest, performance.now() - started);
     if (fastest >= ceiling) break;
   }

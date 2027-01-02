@@ -30,17 +30,17 @@ function leakedChars(text: string, value: string): string {
 }
 
 /**
- * Best-of-three `detect()` milliseconds per repeated `unit` at `size`
+ * Best-of-three milliseconds for a whole redaction, per repeated `unit` at `size`
  * characters, measured in a child Node process with no coverage
- * instrumentation (see test/support/detect-timing.mjs).
+ * instrumentation (see test/support/redact-timing.mjs).
  */
-function timeDetectUninstrumented(
+function timeRedactUninstrumented(
   size: number,
   units: readonly string[],
   ceilingMs: number,
 ): Record<string, number> {
   const script = fileURLToPath(
-    new URL("./support/detect-timing.mjs", import.meta.url),
+    new URL("./support/redact-timing.mjs", import.meta.url),
   );
   const env = { ...process.env };
   delete env.NODE_V8_COVERAGE;
@@ -58,7 +58,7 @@ function timeDetectUninstrumented(
     { encoding: "utf8", env, timeout: 50_000 },
   );
   // A quadratic scan never finishes 512 KiB: the spawn timeout kills it.
-  expect(child.error?.message, "detect() timing child").toBeUndefined();
+  expect(child.error?.message, "redaction timing child").toBeUndefined();
   expect(child.status, child.stderr).toBe(0);
   return JSON.parse(child.stdout) as Record<string, number>;
 }
@@ -508,7 +508,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     //   pre-fix per-group IBAN retry (`shorter: wordClosingPrefixes`) measures
     //   3.9-5.4x, so a 4x bound would sometimes miss it and 3x does not.
     //
-    // The timing runs in a plain Node child (test/support/detect-timing.mjs),
+    // The timing runs in a plain Node child (test/support/redact-timing.mjs),
     // outside Vitest's coverage instrumentation, which slows these tight
     // loops several-fold and unevenly; each figure is best-of-three.
     const reference = "4111 1111 1111 1111 12 ";
@@ -516,7 +516,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     const card = [reference, "4111 ", "4111-", "3782 822463 "];
     const email = ["1234-", "a.", "a.b@c.", "x@y.z "];
     const ceilingMs = 1500;
-    const timings = timeDetectUninstrumented(
+    const timings = timeRedactUninstrumented(
       512 * 1024,
       [...card, ...iban, ...email],
       ceilingMs,
@@ -527,6 +527,55 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     for (const unit of iban) {
       const ratio = (timings[unit] ?? Number.NaN) / (timings[reference] ?? 0);
       expect(ratio, JSON.stringify(unit)).toBeLessThan(3);
+    }
+  }, 60_000);
+
+  it("redacts 512 KiB of nearly matching text in bounded time, for every other rule", () => {
+    // Text that makes a rule start, and read on, as often as it can.
+    const ceilingMs = 1500;
+    const spaces = " ".repeat(2000);
+    const timings = timeRedactUninstrumented(
+      512 * 1024,
+      [
+        // The card rule that takes any separators: a candidate at every digit.
+        "1 ",
+        "1-",
+        // Labels: a long run of marks after each, or a number that is too short.
+        `account${spaces}`,
+        "account : ",
+        "routing 1.2 ",
+        "tax id 123 45 ",
+        "phone (415 ",
+        "call me at ",
+        "(415) ",
+        "+44 20 7946 ",
+        "gb82 - ",
+        "a&b&c&d&",
+        "2026-01-",
+        `jan${spaces}`,
+        `USD${spaces}`,
+        "$1,",
+        // A known number, and then text that nearly repeats it at every word.
+        `Account number: 11111111111111112. ${"1 ".repeat(5000)}`,
+      ],
+      ceilingMs,
+    );
+    for (const [unit, ms] of Object.entries(timings)) {
+      expect(ms, JSON.stringify(unit.slice(0, 40))).toBeLessThan(ceilingMs);
+    }
+  }, 60_000);
+
+  it("redacts 512 KiB of values that are all different in bounded time", () => {
+    // The last check used to search the whole output once per different value: 53,000
+    // amounts took over 5 s. Now it only searches for a value whose words are left.
+    const ceilingMs = 1500;
+    const timings = timeRedactUninstrumented(
+      512 * 1024,
+      ["$#.10 ", "u#@example.com ", "Account number: 1000000# "],
+      ceilingMs,
+    );
+    for (const [unit, ms] of Object.entries(timings)) {
+      expect(ms, JSON.stringify(unit)).toBeLessThan(ceilingMs);
     }
   }, 60_000);
 
