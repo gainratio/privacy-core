@@ -5,7 +5,8 @@
 // either flake under `pnpm test` (coverage on) or be too loose to mean anything.
 //
 // Usage: node --experimental-strip-types redact-timing.mjs <size> <JSON units> <ceilingMs>
-// A `#` in a unit becomes a running number, so that every value is a different one.
+// A `#` in a unit becomes a running number, and a `\u0660` one in Arabic digits, so that
+// every value is a different one. The size is in bytes of UTF-8, like the input limit.
 // Prints one JSON object: { "<unit>": <best-of-3 milliseconds>, ... }. A run
 // already over the ceiling is reported as is instead of repeated, so a
 // quadratic regression fails fast with its real number.
@@ -33,11 +34,25 @@ const source = (file) =>
 const { redactForEgress } = await source("redact.ts");
 const { Vault } = await source("vault.ts");
 
-/** The unit again and again, up to `size` characters. */
+const inArabicDigits = (number) =>
+  String(number).replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
+
+/** The unit again and again, up to `size` bytes. */
 function repeated(unit, size) {
   let text = "";
-  for (let i = 1; text.length < size; i++) text += unit.replace("#", i);
-  return text.slice(0, size);
+  let bytes = 0;
+  for (let i = 1; ; i++) {
+    const next = unit.replace("#", i).replace("\u0660", inArabicDigits(i));
+    bytes += Buffer.byteLength(next);
+    if (bytes > size) return text;
+    text += next;
+  }
+}
+
+/** Processor time so far. Waiting while other programs run does not count. */
+function cpuMilliseconds() {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
 }
 
 const size = Number(process.argv[2]);
@@ -48,9 +63,9 @@ for (const unit of units) {
   const input = repeated(unit, size);
   let fastest = Number.POSITIVE_INFINITY;
   for (let run = 0; run < 3; run++) {
-    const started = performance.now();
+    const started = cpuMilliseconds();
     await redactForEgress(input, new Vault());
-    fastest = Math.min(fastest, performance.now() - started);
+    fastest = Math.min(fastest, cpuMilliseconds() - started);
     if (fastest >= ceiling) break;
   }
   timings[unit] = fastest;

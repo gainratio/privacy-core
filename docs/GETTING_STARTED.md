@@ -127,7 +127,7 @@ Test first.
 4. Run `pnpm gate`. It fails in `test/detector-version.test.ts`, on purpose: any change
    to the rules changes which ruleset a signed receipt was made with. Follow the
    comment in that test:
-   - bump `DETECTOR_VERSION` in `src/egressReceipt.ts` (for example `"3"` to `"4"`),
+   - bump `DETECTOR_VERSION` in `src/egressReceipt.ts` (for example `"4"` to `"5"`),
    - add the new fingerprint the test printed under a new key in `RULESET_GOLDENS`
      (never edit an old one),
    - update the three assertions in that file that expect the current version.

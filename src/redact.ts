@@ -1,4 +1,5 @@
 import { detect } from "./detect/detector.js";
+import { normalized } from "./detect/normalize.js";
 import { mintPendingRedaction, type PendingRedaction } from "./egress.js";
 import {
   InputTooLargeError,
@@ -69,14 +70,16 @@ function assertNoResidual(out: string, spans: readonly Span[]): void {
   // Each search reads the whole output, so search once per DISTINCT value, and only
   // for a value that can be there: one whose every word is, outside the placeholders.
   // Almost none are, which keeps a text with 50,000 different amounts in it fast.
-  const left = new Set(out.replace(PLACEHOLDERS, " ").match(WORD));
+  const sent = normalized(out);
+  const left = new Set(sent.replace(PLACEHOLDERS, " ").match(WORD));
   const checked = new Set<string>();
   for (const s of spans) {
     if (checked.has(s.value)) continue;
     checked.add(s.value);
-    const words = Array.from(s.value.matchAll(WORD), ([word]) => word);
+    const value = normalized(s.value);
+    const words = Array.from(value.matchAll(WORD), ([word]) => word);
     if (!words.every((word) => left.has(word))) continue;
-    if (survivesAsToken(out, s.value)) {
+    if (survivesAsToken(sent, value)) {
       throw new ResidualValueError(
         `a detected ${s.type} value survived redaction and would cross the wire ` +
           "verbatim (a duplicate the ruleset matched only once) — refusing to " +

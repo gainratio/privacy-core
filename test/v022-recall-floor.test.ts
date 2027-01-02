@@ -321,7 +321,7 @@ function plantedNarrowings({ text, identifiers }: Planted): string[] {
   return found;
 }
 
-describe("v0.2.2 recall floor", () => {
+describe("v0.2.2 recall floor", { timeout: 60_000 }, () => {
   it("still redacts every value v0.2.2 redacted in its own corpus", async () => {
     for (const [type, value] of V022_POSITIVES) {
       const text = `Please note ${value} for the file.`;

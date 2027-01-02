@@ -20,8 +20,8 @@ browser.
 
 **It doesn't catch everything, so someone has to read the text before it goes.** Names
 and street addresses still get sent. So do numbers written in a way it doesn't know.
-Version 0.3.2 hides `$1,500.00`, but it sends `$1500`, `+14155550132` (no spaces) and
-`Account Number: 000123456789` (capital N).
+Version 0.3.2 and older also send `$1500`, `+14155550132` and
+`Account Number: 000123456789`.
 
 ## Try it
 
@@ -95,7 +95,7 @@ Here's the approval screen in our [demo](docs/QUICKSTART.md):
 It hides card numbers, email addresses, US phone and Social Security numbers, and
 international bank account numbers (IBANs). It also hides numbers after
 `Account number:` or `Routing number:`, amounts like `$1,482.10` and dates like
-`01/14/2026`, if they are written exactly that way.
+`01/14/2026`. Up to version 0.3.2, they have to be written exactly that way.
 
 Everything else is sent, apart from a few names and shops built in for the demo.
 [See the full list](docs/DETECTION.md).

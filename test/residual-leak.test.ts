@@ -65,6 +65,16 @@ const TWICE: readonly (readonly [string, string, string])[] = [
     "Account number: [ACCOUNT_1]. So [ACCOUNT_1]?",
   ],
   [
+    "an account number, without its label and in Arabic digits",
+    "Account number: 1234567. I typed \u0661\u0662\u0663\u0664\u0665\u0666\u0667.",
+    "Account number: [ACCOUNT_1]. I typed [ACCOUNT_2].",
+  ],
+  [
+    "an account number, the second time after a written-out line break",
+    "Account number: 1234567.\\n1234567 was charged.",
+    "Account number: [ACCOUNT_1].\\n[ACCOUNT_1] was charged.",
+  ],
+  [
     "a routing number, without its label",
     "Routing number: 021000021. Funds were sent to 021000021 today.",
     "Routing number: [ROUTING_1]. Funds were sent to [ROUTING_1] today.",
@@ -151,12 +161,20 @@ describe("a longer number that contains a private one is left alone", () => {
  */
 const PASSED_OVER = "On Jan 14,     2026 \u00e9Jan 14,     2026";
 
+const IN_OTHER_DIGITS = PASSED_OVER.replace(
+  /2026$/,
+  "\uff12\uff10\uff12\uff16",
+);
+
 describe("the guard underneath refuses what would still be sent", () => {
-  it("refuses a text that still has a hidden value in it", async () => {
-    await expect(redactForEgress(PASSED_OVER, new Vault())).rejects.toThrow(
-      ResidualValueError,
-    );
-  });
+  it.each([PASSED_OVER, IN_OTHER_DIGITS])(
+    "refuses a text that still has a hidden value in it: %s",
+    async (text) => {
+      await expect(redactForEgress(text, new Vault())).rejects.toThrow(
+        ResidualValueError,
+      );
+    },
+  );
 
   it("leaves nothing that could be approved and sent", async () => {
     // Collect what was minted instead of starting from "": an empty string would

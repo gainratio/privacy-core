@@ -9,6 +9,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Everyday spellings of private values are hidden.** 0.3.2 sent these to the AI:
+  - `Account Number: 000123456789`, and the label in any other case, without "number" or
+    the colon, as `Acct` or `A/C`, or with the number in groups. The same for routing
+    numbers, and for a nine-digit tax ID after `SSN`, `ITIN` or `Tax ID`.
+  - `$1500`, `$1482.10`, `$85K`, `€50`, `EUR 30 000`, `1,500 USD` and `1500 dollars`.
+  - `1/14/2026`, `01/14/26`, `2026-01-14` and `January 14, 2026`.
+  - `+14155550132`, `(415) 5550132`, `+44 20 7946 0958`, and 7 to 15 digits after a label
+    like `Phone:`.
+  - Card numbers with dots, slashes or wide gaps, or stuck to a word, like
+    `Visa4111111111111111`. `SSN123-45-6789`. IBANs in small letters or with dashes.
+  - Digits from any script, like `４１１１` and `٤١١١`, and every value right after a
+    written-out `\n`, as JSON and logs have it.
+
+  This also hides more ordinary text, such as the dates in release notes.
+  `docs/DETECTION.md` lists what is found, what is still missed, and what is hidden by
+  mistake.
+- **Values that were cut in two are hidden whole.** `sean.o'brien@example.com` went out as
+  `sean.o'[EMAIL_1]`, `Account number: 000123-456789` as `Account number: [ACCOUNT_1]-456789`
+  and `$1.5 million` as `[AMOUNT_1].5 million`.
+- **The same number written twice is hidden twice.** A second copy without its label, or in
+  another style, was sent, or made the whole redaction stop with `ResidualValueError`. Now
+  both are hidden. The check behind that error stays, as a safety net.
+- **Large hostile input no longer freezes the page.** 512 KiB of `$1,` took 0.3.2 about 100
+  seconds. The slowest input we could build now takes half a second.
+- `DETECTOR_VERSION` moves to `4`, so signed receipts tell the two rulesets apart.
 - **`unsafeBypass` refuses an empty reason.** The docs said you have to give one, but
   `""` and `"  "` were accepted and logged. Both now throw `MissingBypassReasonError`,
   before anything is logged or sent.
@@ -16,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   card recognizer resumed after a rejected greedy candidate, so `Order 7 4111
   1111-1111 1111` could be skipped when the run starting at `7` failed Luhn. It
   now scans every start and retries word-closing prefixes, like the structured
-  card rule. `DETECTOR_VERSION` moves to `3` because the ruleset changed.
+  card rule.
 
 ### Changed
 

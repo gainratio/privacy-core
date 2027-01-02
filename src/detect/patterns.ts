@@ -17,8 +17,9 @@ const GAP_OR_SLASH = String.raw`[\p{Zs}./\p{Pd}\u2212]`;
  */
 function labelled(label: string, value: string): RegExp {
   // `Account number,000123456789` is a line of a CSV file, so a comma with no space
-  // after it counts as a mark.
-  const mark = String.raw`(?:[^\p{L}\p{N}.,;!?]|,(?=\S))`;
+  // after it counts as a mark. So does a written-out line break, `\n`, before its
+  // letter can pass for the first one of the value.
+  const mark = String.raw`(?:\\[nrt]|[^\p{L}\p{N}.,;!?]|,(?=\S))`;
   const numberWord = String.raw`(?:[\s_.-]{0,2}(?:numbers?|num|nos?|id)\.?)?`;
   return new RegExp(
     String.raw`(?:${label})\.?${numberWord}${mark}*?(?:is${mark}+?)?(?<value>${value})`,
@@ -169,8 +170,7 @@ const CARD_RE = new RegExp(
  * 6-10, 6-13, 4-3-3-3, 4-4-4-7 — which v0.2.2 always redacted. Its looseness
  * (gluing a neighbour's digits onto a card) is harmless now: overlapping spans
  * merge into their union, so a chance Luhn-valid glue can only widen what is
- * redacted. Scanned the v0.2.2 way — resuming after each match — because
- * trying it at every start costs seconds on hostile input.
+ * redacted.
  */
 const CARD_LOOSE_RE = /\b(?:\d[ -]?){12,18}\d\b/g;
 
@@ -178,16 +178,18 @@ const CARD_LOOSE_RE = /\b(?:\d[ -]?){12,18}\d\b/g;
 const doubled = (digit: number) => (digit > 4 ? digit * 2 - 9 : digit * 2);
 
 /**
- * Card retry candidates, longest first: the prefixes of a rejected `match` that end
- * where a group ends, have a card's 13 digits and pass Luhn.
+ * Where the longest card at the start of a rejected `match` ends, if there is one. It
+ * ends at a digit with a separator behind it, so it is never cut out of a longer run
+ * of digits. It has a card's 13 digits and passes Luhn.
  *
- * One pass, like `ibanCandidates`. A further digit moves the doubling along by one, so
+ * One pass, like `shorterIban`. A further digit moves the doubling along by one, so
  * two sums are kept, one of them for a number that ends here and one for a number that
  * goes on, and each digit swaps them. Testing every prefix from scratch took seconds
  * on a long list of single digits.
  */
-function cardCandidates(match: string): number[] {
-  const out: number[] = [];
+function shorterCard(match: string): number | undefined {
+  let longest: number | undefined;
+  let end = 0;
   let digits = 0;
   let endsHere = 0;
   let goesOn = 0;
@@ -196,16 +198,17 @@ function cardCandidates(match: string): number[] {
     if (digit >= 0 && digit <= 9) {
       [endsHere, goesOn] = [goesOn + digit, endsHere + doubled(digit)];
       digits++;
+      end = i + 1;
     } else if (digits >= 13 && endsHere % 10 === 0) {
-      out.unshift(i);
+      longest = end;
     }
   }
-  return out;
+  return longest;
 }
 
 /**
- * IBAN retry candidates, longest first: the prefixes of a rejected `match`
- * that close a word and pass mod-97 — at the country's registered ISO 13616
+ * Where the longest IBAN at the start of a rejected `match` ends, if there is one: it
+ * closes a word and passes mod-97 — at the country's registered ISO 13616
  * length when the country is in `IBAN_LENGTHS`, or at any length from the
  * 15-character minimum when it is not (bank-issued codes such as MA, NC or PF
  * are outside the registry).
@@ -220,13 +223,13 @@ function cardCandidates(match: string): number[] {
  * at each word end, so every prefix costs O(1). Hostile IBAN-shaped input
  * costs one pass per start, however many groups it has.
  */
-function ibanCandidates(match: string): number[] {
+function shorterIban(match: string): number | undefined {
   const registered = IBAN_LENGTHS[match.slice(0, 2)];
-  const longest = registered ?? 34;
-  const out: number[] = [];
+  const most = registered ?? 34;
+  let longest: number | undefined;
   let value = 0;
   let characters = 4;
-  for (let i = 4; i < match.length - 1 && characters < longest; i++) {
+  for (let i = 4; i < match.length - 1 && characters < most; i++) {
     const code = match.charCodeAt(i);
     if (code < 48 || code > 90) continue; // whitespace (see above)
     value = foldIban(value, code);
@@ -238,10 +241,10 @@ function ibanCandidates(match: string): number[] {
       fitsIban(characters, registered) &&
       withCountry(value, match)
     ) {
-      out.unshift(i + 1);
+      longest = i + 1;
     }
   }
-  return out;
+  return longest;
 }
 
 /** Fold one IBAN character (A=10 … Z=35), reducing only past 1e12 (< 2^53). */
@@ -284,19 +287,21 @@ const IBAN_ANY_STYLE_RE = new RegExp(
 /**
  * An amount of money: `$1,482.10`, `$1500`, `$.99`, `€85K`, `$1.5 million`, `$50-100`,
  * `USD 1,500`, and with the currency last, `1,500 USD`, `1500 dollars`, `50 €`. It is
- * read to its last digit, so no `.5 million` and no `-100` is left behind. A letter
- * only counts as "thousand" or "million" when it touches the number, so `$5 T-shirts`
- * stays.
+ * read to its last digit, so no `.5 million` and no `-100` is left behind. Much of the
+ * world puts a space between the thousands, `EUR 30 000`, and Switzerland an
+ * apostrophe. A letter only counts as "thousand" or "million" when it touches the
+ * number, so `$5 T-shirts` stays.
  */
-const NUMBER = String.raw`\d+(?:[.,]\d+)*`;
+const DIGIT_MARK = String.raw`[.,'\u2019\u066b\u066c]`;
+const NUMBER = String.raw`(?:\d{1,3}(?:\p{Zs}\d{3}){1,4}(?!\d)(?:${DIGIT_MARK}\d+)?|\.?\d+(?:${DIGIT_MARK}\d+)*)`;
 const MAGNITUDE = String.raw`(?:(?:\p{Zs}?(?:thousand|million|billion|trillion|mn|bn)|[kmbt])(?!\p{L}))?`;
 const TO_NUMBER = String.raw`(?:\p{Pd}${NUMBER})?${MAGNITUDE}`;
 const CURRENCY_CODE = "(?:USD|EUR|GBP)";
 const AMOUNT_RE = new RegExp(
   [
-    String.raw`(?:\p{Sc}|(?<!\p{L})${CURRENCY_CODE})\p{Zs}*(?:${NUMBER}|\.\d+)${TO_NUMBER}`,
+    String.raw`(?:\p{Sc}|(?<!\p{L})${CURRENCY_CODE})\p{Zs}*${NUMBER}${TO_NUMBER}`,
     // In "3 €5 notes" the sign belongs to the 5.
-    String.raw`(?<![\d.,])${NUMBER}${TO_NUMBER}[\p{Zs}-]?(?:(?:${CURRENCY_CODE}|dollars?|euros?)(?!\p{L})|€(?!\d))`,
+    String.raw`(?<!\d${DIGIT_MARK}?)${NUMBER}${TO_NUMBER}[\p{Zs}-]?(?:(?:${CURRENCY_CODE}|dollars?|euros?)(?!\p{L})|€(?!\d))`,
   ].join("|"),
   "giu",
 );
@@ -344,10 +349,10 @@ export interface Rule {
    */
   readonly scan?: "every-start";
   /**
-   * For a gated rule: shorter candidate lengths to retry when the accept-gate
-   * rejects a match, longest first (a valid value followed by more text).
+   * For a gated rule: how long the longest valid value is that a rejected match begins
+   * with, if there is one (a valid value followed by more text).
    */
-  readonly shorter?: (match: string) => readonly number[];
+  readonly shorter?: (match: string) => number | undefined;
 }
 
 /**
@@ -356,7 +361,7 @@ export interface Rule {
  * we reuse the durable, well-tested structure, not Presidio's Python runtime.
  *
  * ORDER IS PRIORITY. When two rules produce spans of the same length at the
- * same offset, `dropOverlaps` keeps the earlier one, so the label-gated
+ * same offset, `mergeOverlaps` keeps the earlier one, so the label-gated
  * ROUTING / ACCOUNT rules are listed BEFORE `SSN`: `Account number: 100200300`
  * stays an ACCOUNT even though those digits are also a structurally valid SSN.
  */
@@ -374,7 +379,7 @@ export const RULES: readonly Rule[] = [
     re: /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){11,30}\b/g,
     accept: ibanValid,
     scan: "every-start",
-    shorter: ibanCandidates,
+    shorter: shorterIban,
   },
   {
     type: "IBAN",
@@ -387,14 +392,14 @@ export const RULES: readonly Rule[] = [
     re: CARD_RE,
     accept: luhnValid,
     scan: "every-start",
-    shorter: cardCandidates,
+    shorter: shorterCard,
   },
   {
     type: "CARD",
     re: CARD_LOOSE_RE,
     accept: luhnValid,
     scan: "every-start",
-    shorter: cardCandidates,
+    shorter: shorterCard,
   },
   { type: "DATE", re: DATE_RE },
   { type: "DATE", re: DATE_IN_WORDS_RE },

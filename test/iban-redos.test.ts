@@ -27,6 +27,9 @@ describe("IBAN detection is not vulnerable to catastrophic backtracking", () => 
   const adversarial = `GB82${"A".repeat(48)}a`;
 
   it("completes an adversarial near-IBAN in well under 50ms", () => {
+    // The first two calls also compile the rules, which is not what is timed here.
+    detect(adversarial);
+    detect(adversarial);
     const start = performance.now();
     const spans = detect(adversarial);
     const elapsed = performance.now() - start;

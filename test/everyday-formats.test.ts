@@ -23,14 +23,35 @@ import {
 /** A line as somebody typed it: without the « and » around its private part. */
 const typed = (line: string) => line.replace(/[«»]/g, "");
 
-/** All that may be sent of a line: a label for each private part, the rest as it was. */
+/**
+ * All that may be sent of a line: a label for each private part, the rest as it was.
+ *
+ * An email address takes the letter of a written-out `\n` along. It may be a line break,
+ * but `Outlook\nina@example.com.ost` is a file, and then the `n` is part of the address.
+ */
 function sendable(line: string, type: EntityType): string {
+  const secret = type === "EMAIL" ? /(?:(?<=\\)[nrt])?«[^»]*»/g : /«[^»]*»/g;
   let count = 0;
-  return line.replace(/«[^»]*»/g, () => `[${type}_${++count}]`);
+  return line.replace(secret, () => `[${type}_${++count}]`);
 }
 
 const sent = async (text: string) =>
   (await redactForEgress(text, new Vault())).redactedText;
+
+/** The same text with digits from another script, the one whose 0 is `zero`. */
+const withDigitsFrom = (zero: number) => (text: string) =>
+  text.replace(/\d/g, (digit) => String.fromCharCode(zero + Number(digit)));
+
+/** The same text as a Japanese or Chinese keyboard types it: `４１１１`, `（４１５）`. */
+const inFullWidth = (text: string) =>
+  text.replace(/[!-~]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
+
+const OTHER_WAYS_TO_TYPE = [
+  ["Arabic digits", withDigitsFrom(0x0660)],
+  ["Persian digits", withDigitsFrom(0x06f0)],
+  ["Hindi digits", withDigitsFrom(0x0966)],
+  ["full-width characters", inFullWidth],
+] as const;
 
 describe.each(HIDDEN)("%s", (type, lines) => {
   it.each(lines)("hides all of it, and nothing else: %s", async (line) => {
@@ -45,6 +66,9 @@ describe.each(HIDDEN)("%s", (type, lines) => {
       ["(", ")"],
       ['"', '"'],
       ["**", "**"],
+      // Line breaks and tabs written out, as JSON and logs have them
+      ["\\n", "\\n"],
+      ["\\t", "\\r\\n"],
     ] as const;
     for (const [before, after] of beside) {
       for (const line of lines) {
@@ -53,11 +77,67 @@ describe.each(HIDDEN)("%s", (type, lines) => {
       }
     }
   });
+
+  it.each(lines)(
+    "hides it after a written-out line break: %s",
+    async (line) => {
+      const note = JSON.stringify({ note: `Hi,\n${line}` });
+      expect(await sent(typed(note))).toBe(sendable(note, type));
+    },
+  );
+
+  it.each(OTHER_WAYS_TO_TYPE)("hides all of it in %s", async (_, retyped) => {
+    for (const line of lines.map(retyped)) {
+      expect(await sent(typed(line))).toBe(sendable(line, type));
+    }
+  });
+});
+
+describe("digits from any script", () => {
+  /** The 0 of every script whose digits take one character each. */
+  const ZEROS = Array.from({ length: 0x10000 }, (_, code) => code).filter(
+    (code) =>
+      /\p{Nd}/u.test(String.fromCharCode(code)) &&
+      !/\p{Nd}/u.test(String.fromCharCode(code - 1)),
+  );
+
+  it("are read as 0 to 9", async () => {
+    expect(ZEROS.length).toBeGreaterThan(30);
+    for (const zero of ZEROS) {
+      const typed = withDigitsFrom(zero)("Card: 4012 8888 8888 1881.");
+      expect(await sent(typed), typed).toBe("Card: [CARD_1].");
+    }
+  });
+
+  it("do not run into a number in other digits", async () => {
+    const twice = "4111111111111111\uff12\u56de"; // in Japanese, with a full-width 2
+    expect(await sent(twice)).toBe("[CARD_1]\uff12\u56de");
+  });
+});
+
+describe("a backslash and a letter that are not a line break", () => {
+  it("leave the word they begin a label", async () => {
+    expect(await sent("C:\\routing number 021000021")).toBe(
+      "C:\\routing number [ROUTING_1]",
+    );
+  });
+
+  it("leave an address whole", async () => {
+    expect(await sent("Outlook\\nina@example.com")).toBe("Outlook\\[EMAIL_1]");
+  });
 });
 
 describe("ordinary text", () => {
   it.each(LEFT_ALONE)("is left alone: %s", (line) => {
     expect(detect(line)).toEqual([]);
+  });
+
+  it.each([
+    ["a JSON string", (line: string) => `\\n${line}\\n`] as const,
+    ...OTHER_WAYS_TO_TYPE,
+  ])("is left alone in %s", (_, retyped) => {
+    for (const line of LEFT_ALONE.map(retyped))
+      expect(detect(line)).toEqual([]);
   });
 
   it.each(HIDDEN_ANYWAY)("is hidden anyway: %s", (line) => {
@@ -97,7 +177,16 @@ describe("the count, before (0.3.2) and after", () => {
       ["not found", ...caught(missed)],
     ]).toEqual([
       // kind, lines, before, after
-      ["ACCOUNT", 28, 0, 28],
+      ["ACCOUNT", 28, 1, 28],
+      ["ROUTING", 16, 1, 16],
+      ["SSN", 20, 4, 20],
+      ["CARD", 18, 7, 18],
+      ["PHONE", 32, 4, 32],
+      ["AMOUNT", 39, 2, 39],
+      ["DATE", 23, 2, 23],
+      ["EMAIL", 7, 4, 7],
+      ["IBAN", 10, 2, 10],
+      ["not found", 37, 0, 0],
     ]);
   });
 
@@ -109,6 +198,6 @@ describe("the count, before (0.3.2) and after", () => {
       ordinary.length,
       wronglyHidden(detect032),
       wronglyHidden(detect),
-    ]).toEqual([0, 0, 0]);
+    ]).toEqual([104, 9, 16]);
   });
 });

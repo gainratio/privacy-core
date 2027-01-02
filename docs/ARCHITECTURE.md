@@ -5,7 +5,7 @@ it can't protect you from. You don't need it to use the library. For that, see
 [Using the library](API.md).
 
 In short: a fixed set of patterns and number checks finds card numbers, IBANs, SSNs,
-emails, US phone numbers, amounts, dates, and the numbers after "Account number:" and
+email addresses, phone numbers, amounts, dates, and the numbers after "Account number:" and
 "Routing number:", if they are written in a way it knows. It does not use AI to find them.
 Each value is swapped for a label such as `[CARD_1]`, and the real value is kept in memory,
 in a table called the vault. Your app shows a person the text. Only after they approve it
@@ -41,16 +41,18 @@ flowchart TD
 1. **`detect()`** (`src/detect/`) scans the text with deterministic rules: Presidio-style
    regex patterns, checksum and issuance-rule validators (Luhn for cards, mod-97 for
    IBANs, SSA rules for unseparated 9-digit SSNs), and finance/name dictionaries.
-   Email and phone recognizers are Unicode- and format-tolerant — see the
-   [coverage table](DETECTION.md) for the exact set.
-   CARD runs as two Luhn-gated rules: a print-layout grammar tried at every
-   start (a card right after another digit group is still found) and v0.2.2's
-   loose 13–19-digit rule, scanned the v0.2.2 way, for every other layout. IBAN
-   is also tried at every start. When a validator rejects a greedy match (a
-   card followed by `12/27`), the rule's shorter candidates from the same start
-   are retried — word-closing prefixes for a card; for an IBAN, the
-   word-closing prefixes that pass mod-97 at the country's ISO 13616 length
-   (any length from 15 for a country outside the registry). Overlapping spans are MERGED into
+   See the [coverage table](DETECTION.md) for the exact set.
+   The text is read twice: as it is, and normalized, where digits from any script are
+   0 to 9 and a written-out `\n` is a line break. Both readings have the same length, so a
+   position in one is the same position in the other.
+   CARD and IBAN are two checksum-gated rules each. One takes the layouts people print
+   and type: for a card with any separator, for an IBAN in any case and only at the
+   country's ISO 13616 length. The other is the looser rule of v0.2.2, kept for every
+   other layout. They are tried at every start, so a card right after another number is
+   still found. When a validator rejects a greedy match (a card followed by `12/27`),
+   the longest part of it that ends at a separator and passes the check is taken
+   instead. Once a number is found, every other copy of it is found too,
+   without its label and however it is spaced. Overlapping spans are MERGED into
    their union — the earlier span's type is kept and its value becomes the
    union's exact text — so an overlap can only widen what is redacted, never
    uncover a neighbour. On an exact tie, `RULES` order picks the type, which is
@@ -87,7 +89,8 @@ flowchart TD
 | `src/redact.ts` | `redactForEgress` — the only legitimate payload constructor |
 | `src/rehydrate.ts` | Local restore of real values after the reply |
 | `src/vault.ts` | `Vault` — reversible token↔value map (in-memory, v0) |
-| `src/detect/detector.ts` | `detect()` — merges patterns + dictionaries, scans gated candidates overlapping, retries checksum-rejected matches shorter, merges overlaps into their union |
+| `src/detect/detector.ts` | `detect()` — runs patterns + dictionaries over both readings, retries checksum-rejected matches shorter, finds other copies of a number, merges overlaps into their union |
+| `src/detect/normalize.ts` | The second reading: the same text, position by position, in the spelling the rules are written for |
 | `src/detect/patterns.ts` | The deterministic ruleset (generic + finance packs) |
 | `src/detect/checksums.ts` | Luhn (cards), IBAN mod-97, SSA issuance rules (unseparated SSNs) |
 | `src/providers/factory.ts` | `makeProvider` — OpenRouter or the offline echo |
@@ -154,8 +157,10 @@ See [SECURITY.md](../SECURITY.md) for reporting a vulnerability.
 | Every example in [the detection table](DETECTION.md) is hidden or sent, just as the table says | [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) |
 | Twelve common formats never reach the network | [`test/detector-completeness.test.ts`](../test/detector-completeness.test.ts) |
 | Nothing v0.2.2 redacted stops being redacted | [`test/v022-recall-floor.test.ts`](../test/v022-recall-floor.test.ts) (a frozen copy of the v0.2.2 recognizers) |
+| Nothing the published 0.3.2 redacts stops being redacted | [`test/v032-recall-floor.test.ts`](../test/v032-recall-floor.test.ts) (that package itself, installed from npm, on 40,000 lines of random text) |
 | A raw string cannot reach a provider | [`test/brand-compile-proof.test.ts`](../test/brand-compile-proof.test.ts) and `pnpm build` |
-| Hostile input stays fast: 512 KiB of card-, IBAN- or email-shaped text in under 1.5 s (measured 100–250 ms on a CI-class Linux container, Node 22) | [`test/detection-regressions.test.ts`](../test/detection-regressions.test.ts), timed outside coverage instrumentation |
+| Hostile input stays fast: 512 KiB of text built to slow down any of the rules is redacted in under 1.5 s of processor time (at most 0.45 s measured, on a Mac with Node 24) | [`test/detection-regressions.test.ts`](../test/detection-regressions.test.ts), timed outside coverage instrumentation |
+| The everyday ways to write a value never reach the network, in a real browser | `pnpm test:e2e` pastes 193 made-up lines into the demo and compares the request with what may be sent |
 | Every source line and branch is exercised | Vitest coverage thresholds pinned at 100% in `pnpm gate` |
 
 It does **not** prove: that anything outside the recognized table is caught (it is not); that

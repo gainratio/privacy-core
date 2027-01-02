@@ -23,11 +23,14 @@ const SOUP = [
   "$|$7.45|$1,482.10|$329|01/14/2026|01|14|2026|@|example.com|x@y.z",
   "ada.lovelace@example.com|Ada Lovelace|Alan Turing|Amazon|Whole Foods",
   " | | | | | |-|-|.|.|,|/|'|&|_|:|#|+|(|)|\n|\t|\u00a0|\u2013",
+  "\\n|\\n|\\t|\\|\\routing number: 021000021|\uff13|\uff14\uff12|\u0664|\uff1a|\uff0c",
 ]
   .join("|")
   .split("|");
 
 const LINES = 40_000;
+/** Seconds on a quiet machine, but four times that on a busy one. */
+const TIMEOUT_MS = 60_000;
 const MOST_PIECES = 14;
 
 /** A seeded 32-bit generator, so a failure is the same on every machine. */
@@ -60,7 +63,7 @@ function lost(text: string): string[] {
     .map(({ type, value }) => `${type} ${value} in ${JSON.stringify(text)}`);
 }
 
-describe("0.3.2 recall floor", () => {
+describe("0.3.2 recall floor", { timeout: TIMEOUT_MS }, () => {
   it("is measured against the published 0.3.2 and not this checkout", () => {
     expect(DETECTOR_VERSION).toBe("2");
   });

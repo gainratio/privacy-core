@@ -1,4 +1,5 @@
 import type { EntityType, Span } from "../types.js";
+import { normalized } from "./normalize.js";
 import { MERCHANTS, NAMES, RULES, type Rule } from "./patterns.js";
 
 function dictSpans(
@@ -19,68 +20,27 @@ function dictSpans(
   return out;
 }
 
-/** The rule's pattern anchored to match a WHOLE candidate string. */
-function anchored(rule: Rule): RegExp {
-  return new RegExp(`^(?:${rule.re.source})$`, rule.re.flags.replace("g", ""));
-}
-
 /**
- * After an accept-gate rejects a greedy match, retry the rule's SHORTER
- * candidates from the same start, longest first, and return the first one the
- * gate accepts.
+ * A gated rule's match: all of it, or else the longest valid value it begins with.
  *
  * The regex engine only reports the longest match at a position, so a valid
  * card or IBAN followed by more digits/letters (`4111 1111 1111 1111 12/27`,
  * `GB82 WEST 1234 5698 7654 32 ABCD`) used to be matched too long, fail its
- * checksum, and leak whole. A candidate must (a) close a word — the rule's
- * `shorter` only offers prefixes followed by a separator INSIDE the match, so a
- * card is never carved out of a longer digit run — and (b) be a complete match
- * of the rule's own pattern.
- *
- * Deterministic and bounded: the rule names its candidates (every word-closing
- * prefix of a ≤ 23-character card; for an IBAN only the word-closing prefixes
- * that already pass mod-97, found in one pass), so this is a small constant per
- * rejection.
+ * checksum, and leak whole.
  */
-function retryShorter(
-  text: string,
-  rule: Rule,
-  whole: RegExp,
-  accept: (value: string) => boolean,
-  match: RegExpExecArray,
-  shorter: (match: string) => readonly number[],
-): Span | undefined {
-  const start = match.index;
-  for (const length of shorter(match[0])) {
-    const end = start + length;
-    const value = text.slice(start, end);
-    if (whole.test(value) && accept(value)) {
-      return { type: rule.type, value, start, end };
-    }
-  }
-  return undefined;
-}
-
-/** A gated rule's match: accepted whole, accepted shorter, or rejected. */
 function gatedSpan(
-  text: string,
   rule: Rule,
   accept: (value: string) => boolean,
-  whole: () => RegExp,
   m: RegExpExecArray,
 ): Span | undefined {
-  const value = m[0];
-  if (accept(value)) {
-    return {
-      type: rule.type,
-      value,
-      start: m.index,
-      end: m.index + value.length,
-    };
-  }
-  return rule.shorter
-    ? retryShorter(text, rule, whole(), accept, m, rule.shorter)
-    : undefined;
+  const length = accept(m[0]) ? m[0].length : rule.shorter?.(m[0]);
+  if (length === undefined) return undefined;
+  return {
+    type: rule.type,
+    value: m[0].slice(0, length),
+    start: m.index,
+    end: m.index + length,
+  };
 }
 
 /** Where the next attempt of a gated rule begins after the match `m`. */
@@ -98,11 +58,6 @@ function regexSpans(text: string, rule: Rule): Span[] {
   // A private copy: the shared RULES regex is global, so its lastIndex is state.
   const re = new RegExp(rule.re.source, rule.re.flags);
   const accept = rule.accept;
-  let anchoredRe: RegExp | undefined;
-  const whole = () => {
-    anchoredRe ??= anchored(rule);
-    return anchoredRe;
-  };
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     if (!accept) {
       // A label-gated rule redacts its named `value` group; others the match.
@@ -111,7 +66,7 @@ function regexSpans(text: string, rule: Rule): Span[] {
       out.push({ type: rule.type, value, start, end: start + value.length });
       continue;
     }
-    const span = gatedSpan(text, rule, accept, whole, m);
+    const span = gatedSpan(rule, accept, m);
     if (span) out.push(span);
     // Overlaps between these spans are merged afterwards, so coverage only grows.
     re.lastIndex = nextStart(rule, m, span);
@@ -218,7 +173,7 @@ function repeatSpans(text: string, found: readonly Span[]): Span[] {
  *
  * Spans are ordered by start, longer first. A span that starts inside the one
  * before it EXTENDS that span to the later end (the earlier span's type is
- * kept, and its value becomes the exact text of the union) instead of being
+ * kept, and a value is always the exact text of its span) instead of being
  * dropped. Dropping was a leak: in `3852631216 760-04-7660` a candidate card
  * covering `…1216 760` beat the SSN, and the SSN's `-04-7660` went out bare.
  * An overlap can therefore only ever widen what is redacted, never uncover it.
@@ -239,15 +194,19 @@ function mergeOverlaps(text: string, spans: readonly Span[]): Span[] {
     if (last === undefined || s.start >= last.end) {
       kept.push(s);
     } else if (s.end > last.end) {
-      kept[kept.length - 1] = {
-        type: last.type,
-        value: text.slice(last.start, s.end),
-        start: last.start,
-        end: s.end,
-      };
+      kept[kept.length - 1] = { ...last, end: s.end };
     }
   }
-  return kept;
+  return kept.map((s) => ({ ...s, value: text.slice(s.start, s.end) }));
+}
+
+/** What the rules and the dictionaries find in `text`. */
+function spansIn(text: string): Span[] {
+  return [
+    ...RULES.flatMap((rule) => regexSpans(text, rule)),
+    ...dictSpans(text, "MERCHANT", MERCHANTS),
+    ...dictSpans(text, "NAME", NAMES),
+  ];
 }
 
 /**
@@ -257,16 +216,15 @@ function mergeOverlaps(text: string, spans: readonly Span[]): Span[] {
  * sorted by start offset and non-overlapping.
  *
  * This is not "all PII" — it is exactly what `RULES`, `MERCHANTS` and `NAMES`
- * cover, published as a coverage table in the README. Recall is the product:
+ * cover, published as a table in docs/DETECTION.md. Recall is the product:
  * anything not matched here leaks unless a human catches it in the preview. The
  * contextual NER tier that would widen recall is deliberately deferred (see
  * Roadmap).
  */
 export function detect(text: string): Span[] {
-  const found = [
-    ...RULES.flatMap((r) => regexSpans(text, r)),
-    ...dictSpans(text, "MERCHANT", MERCHANTS),
-    ...dictSpans(text, "NAME", NAMES),
-  ];
-  return mergeOverlaps(text, [...found, ...repeatSpans(text, found)]);
+  const spelled = normalized(text);
+  // Both, because normalizing can join what was apart (in `4111111111111111２回` the 2
+  // says "twice") and break up a word (`\routing number` has no line break in it).
+  const found = [...new Set([text, spelled])].flatMap(spansIn);
+  return mergeOverlaps(text, [...found, ...repeatSpans(spelled, found)]);
 }

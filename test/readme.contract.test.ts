@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  redactForEgress as redactWith032,
+  Vault as VaultOf032,
+} from "privacy-core-0.3.2";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MERCHANTS, NAMES } from "../src/detect/patterns.js";
 import {
@@ -91,19 +95,23 @@ const FINDS = [
   [/dates\s+like\s+`01\/14\/2026`/, "01/14/2026"],
 ] as const;
 
-/**
- * What the first screen warns about. When the library learns to hide one of these, this
- * goes red. Keep the warning until the version that hides it is on npm.
- */
-const STILL_SENT = [
-  "$1500",
-  "Account Number: 000123456789",
-  "+14155550132",
-] as const;
-
 /** What the library makes of a piece of text before it can be sent. */
 const sentAs = async (typed: string): Promise<string> =>
   (await redactForEgress(typed, new Vault())).redactedText;
+
+/** The same for the published 0.3.2, which people who install it have. */
+const sentBy032 = async (typed: string): Promise<string> =>
+  (await redactWith032(typed, new VaultOf032())).redactedText;
+
+/** One label and nothing else, apart from the words in front of it. */
+const ALL_HIDDEN = /^[A-Za-z: ]*\[[A-Z]+_1\]$/;
+
+/** What the first screen says that 0.3.2 and older send. This code hides all of it. */
+const SENT_BY_032 = [
+  "$1500",
+  "+14155550132",
+  "Account Number: 000123456789",
+] as const;
 
 const BANNED = [
   /\bnorthstar\b/i,
@@ -160,20 +168,16 @@ describe("README contract", () => {
     expect(await sentAs(typed)).toBe(typed);
   });
 
-  it.each(STILL_SENT)(
-    "warns before anything else that %s is still sent",
+  it.each(SENT_BY_032)(
+    "warns before anything else that 0.3.2 and older send %s",
     async (typed) => {
       const opening = readme.slice(0, at("## Try it"));
+      expect(opening).toMatch(/Version\s+0\.3\.2\s+and\s+older\s+also\s+send/);
       expect(opening).toContain(`\`${typed}\``);
-      expect(opening).toMatch(new RegExp(`[Vv]ersion\\s+${pkg.version}\\s`));
-      expect(await sentAs(typed)).toBe(typed);
+      expect(await sentBy032(typed)).toBe(typed);
+      expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
     },
   );
-
-  it("is right that the same amount with a comma and cents is hidden", async () => {
-    expect(readme.slice(0, at("## Try it"))).toContain("`$1,500.00`");
-    expect(await sentAs("$1,500.00")).toBe("[AMOUNT_1]");
-  });
 
   it.each(FINDS)("finds %s, as it says", async (claim, typed) => {
     expect(section("## What it finds")).toMatch(claim);
@@ -182,8 +186,10 @@ describe("README contract", () => {
     expect(sent).not.toMatch(/\d{2}|maria/);
   });
 
-  it("says that account numbers, amounts and dates must be written exactly that way", () => {
-    expect(section("## What it finds")).toMatch(/exactly\s+that\s+way/);
+  it("says up to which version these must be written exactly that way", () => {
+    expect(section("## What it finds")).toMatch(
+      /Up\s+to\s+version\s+0\.3\.2,\s+[^.]*exactly\s+that\s+way/,
+    );
   });
 
   it("says what hiding amounts and dates costs", () => {
@@ -317,48 +323,76 @@ describe("the README example is real", () => {
 
 describe("docs/DETECTION.md", () => {
   const page = readFileSync(join(root, "docs/DETECTION.md"), "utf8");
+  /** What the page puts in front of everything 0.3.2 doesn't do. */
+  const NEXT_VERSION = "From the next version:";
 
-  /** The examples in one column of the table, each in backticks. */
-  const column = (index: number): string[] =>
-    page
+  /** The examples in one column of the table, each in backticks, split by version. */
+  const column = (index: number): { now: string[]; next: string[] } => {
+    const examples = (cells: readonly string[]) =>
+      cells.flatMap((cell) =>
+        [...cell.matchAll(/`([^`]+)`/g)].map(([, example]) => example ?? ""),
+      );
+    const cells = page
       .split("\n")
       .filter((line) => line.startsWith("| ") && line.includes("`"))
-      .flatMap((row) => [
-        ...(row.split("|")[index] ?? "").matchAll(/`([^`]+)`/g),
-      ])
-      .map(([, example]) => example ?? "");
+      .map((row) => (row.split("|")[index] ?? "").split(NEXT_VERSION));
+    return {
+      now: examples(cells.map(([now]) => now ?? "")),
+      next: examples(cells.map(([, next]) => next ?? "")),
+    };
+  };
+  const hidden = column(2);
+  const sent = column(3);
 
-  /** The ones only partly hidden, written as "`this` goes out as `that`". */
-  const partly = [
-    ...page.matchAll(/`([^`]+)`\s+goes\s+out\s+as\s+`([^`]+)`/g),
-  ].map(([, typed, sent]) => [typed ?? "", sent ?? ""] as const);
+  /** The pairs written as "`this` goes out as `that`", or with other words in between. */
+  const pairs = (words: string) =>
+    [
+      ...page.matchAll(
+        new RegExp(`\`([^\`]+)\`\\s+${words}\\s+\`([^\`]+)\``, "g"),
+      ),
+    ].map(([, typed, result]) => [typed ?? "", result ?? ""] as const);
+  const goesOutAs = pairs("goes\\s+out\\s+as");
+  const became = pairs("became");
 
   it("has examples to check", () => {
-    expect(column(2).length).toBeGreaterThan(20);
-    expect(column(3).length).toBeGreaterThan(20);
-    expect(partly.length).toBeGreaterThan(2);
+    expect(hidden.now.length).toBeGreaterThan(20);
+    expect(hidden.next.length).toBeGreaterThan(30);
+    expect(sent.now.length).toBeGreaterThan(20);
+    expect(sent.next).toEqual([]);
+    expect(goesOutAs.length).toBeGreaterThan(5);
+    expect(became.length).toBeGreaterThan(2);
   });
 
-  it("warns about everything the README's first screen does", () => {
-    expect(column(3)).toEqual(expect.arrayContaining([...STILL_SENT]));
+  it("covers everything the README's first screen warns about", () => {
+    expect(hidden.next).toEqual(expect.arrayContaining([...SENT_BY_032]));
   });
 
-  it.each(column(2))("%s is hidden, as the table says", async (typed) => {
-    expect(await sentAs(typed)).toMatch(
-      /^(?:(?:Account|Routing) number: )?\[[A-Z]+_1\]$/,
-    );
+  it.each(hidden.now)("%s is hidden, by 0.3.2 too", async (typed) => {
+    expect(await sentBy032(typed)).toMatch(ALL_HIDDEN);
+    expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
   });
 
-  it.each(column(3))(
-    "%s is sent as it is, as the table says",
-    async (typed) => {
-      expect(await sentAs(typed)).toBe(typed);
+  it.each(hidden.next)("%s is hidden from the next version", async (typed) => {
+    expect(await sentBy032(typed)).not.toMatch(ALL_HIDDEN);
+    expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
+  });
+
+  it.each(sent.now)("%s is sent as it is, by 0.3.2 too", async (typed) => {
+    expect(await sentBy032(typed)).toBe(typed);
+    expect(await sentAs(typed)).toBe(typed);
+  });
+
+  it.each(goesOutAs)("%s goes out as %s", async (typed, result) => {
+    expect(await sentAs(typed)).toBe(result);
+  });
+
+  it.each(became)(
+    "%s became %s in 0.3.2 and is whole now",
+    async (typed, result) => {
+      expect(await sentBy032(typed)).toBe(result);
+      expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
     },
   );
-
-  it.each(partly)("%s goes out as %s", async (typed, sent) => {
-    expect(await sentAs(typed)).toBe(sent);
-  });
 });
 
 describe("docs/API.md", () => {

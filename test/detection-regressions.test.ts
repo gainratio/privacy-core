@@ -30,8 +30,8 @@ function leakedChars(text: string, value: string): string {
 }
 
 /**
- * Best-of-three milliseconds for a whole redaction, per repeated `unit` at `size`
- * characters, measured in a child Node process with no coverage
+ * Best-of-three processor milliseconds for a whole redaction, per repeated `unit` at
+ * `size` bytes, measured in a child Node process with no coverage
  * instrumentation (see test/support/redact-timing.mjs).
  */
 function timeRedactUninstrumented(
@@ -180,6 +180,12 @@ describe("a checksum-rejected match is retried shorter from the same start", () 
   it("finds a card followed by a CVV and more text", () => {
     expect(valuesOf("card 4111 1111 1111 1111 123 exp 12/27", "CARD")).toEqual([
       "4111 1111 1111 1111",
+    ]);
+  });
+
+  it("ends at the card's last digit, not in the gap behind it", () => {
+    expect(valuesOf("card 4111 - 1111 - 1111 - 1111 - 123", "CARD")).toEqual([
+      "4111 - 1111 - 1111 - 1111",
     ]);
   });
 
@@ -466,19 +472,29 @@ describe("an IBAN followed by more text is found for every country and separator
 describe("the shorter-candidate retry stays sound and linear", () => {
   const gated = RULES.filter((rule) => rule.accept !== undefined);
 
-  it("only runs on gated patterns bounded by \\b, whose whole match is the value", () => {
+  it("only runs on gated patterns that match the value and nothing around it", () => {
+    const values = new Map<EntityType, string>([
+      ["IBAN", "GB82WEST12345698765432"],
+      ["CARD", "4111111111111111"],
+      ["SSN", "123456789"],
+    ]);
     expect(gated.map((rule) => rule.type)).toEqual([
+      "IBAN",
       "IBAN",
       "CARD",
       "CARD",
       "SSN",
     ]);
-    for (const rule of gated) {
-      expect(rule.re.source.startsWith("\\b"), rule.type).toBe(true);
-      expect(rule.re.source.endsWith("\\b"), rule.type).toBe(true);
-      // The retry re-tests the whole match, so a gated rule must not carve
-      // its value out of a named `value` group the way the label rules do.
-      expect(rule.re.source.includes("(?<value>"), rule.type).toBe(false);
+    for (const { re, type } of gated) {
+      const value = values.get(type) ?? "";
+      const match = (text: string) =>
+        new RegExp(re.source, re.flags).exec(text);
+      // A shorter value is measured from where the match begins, so a gated rule may
+      // look at what stands around a value but never take it, and never carve its value
+      // out of a named group the way the label rules do.
+      expect(match(` ${value}, `)?.[0], re.source).toBe(value);
+      expect(match(value)?.groups?.value, re.source).toBeUndefined();
+      expect(match(`9${value}9`)?.[0], re.source).not.toBe(value);
     }
   });
 
@@ -555,6 +571,10 @@ describe("the shorter-candidate retry stays sound and linear", () => {
         `jan${spaces}`,
         `USD${spaces}`,
         "$1,",
+        "1 482 ",
+        // Read twice, because a line break is written out or the digits aren't ASCII.
+        `\\n${"1-".repeat(5000)}`,
+        "\u0661 ",
         // A known number, and then text that nearly repeats it at every word.
         `Account number: 11111111111111112. ${"1 ".repeat(5000)}`,
       ],
@@ -571,7 +591,13 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     const ceilingMs = 1500;
     const timings = timeRedactUninstrumented(
       512 * 1024,
-      ["$#.10 ", "u#@example.com ", "Account number: 1000000# "],
+      [
+        "$#.10 ",
+        "u#@example.com ",
+        "Account number: 1000000# ",
+        // In Arabic digits, next to a Cyrillic word.
+        "\u0440\u0443\u0431 $\u0660 ",
+      ],
       ceilingMs,
     );
     for (const [unit, ms] of Object.entries(timings)) {
