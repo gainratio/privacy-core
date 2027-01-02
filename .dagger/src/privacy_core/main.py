@@ -21,6 +21,14 @@ GITLEAKS_IMAGE: Final = (
     "ghcr.io/gitleaks/gitleaks:v8.29.1@sha256:"
     "aa036a2f4bdfe3cc3c55fa4326308efabb4a6be498c883c864fd1d0d5585438a"
 )
+# For this module's own gate: the Python that the module runs on, and uv.
+PYTHON_IMAGE: Final = (
+    "python:3.13.14-slim@sha256:9662417aace5ae7b8e2609cce472b72a8958e134ba372808abe9cc1a0c0125e6"
+)
+UV_IMAGE: Final = (
+    "ghcr.io/astral-sh/uv:0.11.32@sha256:"
+    "df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c"
+)
 # The run's own `github.repository` must be one of exactly these two: the
 # canonical gainratio repository, and the pre-transfer hseshadr identity kept
 # until the org move finishes. Exact membership only, never an owner wildcard.
@@ -234,11 +242,21 @@ class PrivacyCore:
         return probe.with_exec(["node", "/probe/provenance-probe.mts"])
 
     async def _run_ci(self, source: dagger.Directory, commit_sha: str = "") -> None:
+        await self._module_gate(source).sync()
         await self._quality(source).sync()
         await self._provenance_probe(source).sync()
         await self._dependency_audit(source).sync()
         await self._secret_scan(source, commit_sha).sync()
         await self._workflow_security(source).sync()
+
+    def _module_gate(self, source: dagger.Directory) -> dagger.Container:
+        """Run this module's own gate. Its tests need the bindings only the engine generates."""
+        sdk = dag.current_module().source().directory("sdk")
+        uv = dag.container().from_(UV_IMAGE).file("/uv")
+        base = dag.container().from_(PYTHON_IMAGE).with_file("/usr/local/bin/uv", uv)
+        base = base.with_directory("/src", source).with_directory("/src/.dagger/sdk", sdk)
+        base = base.with_workdir("/src/.dagger")
+        return base.with_exec(["uv", "run", "--frozen", "--all-extras", "poe", "gate"])
 
     @function
     async def release_candidate(
