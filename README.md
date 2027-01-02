@@ -19,9 +19,9 @@ back, it puts the real values back in. In a web page, the swapping happens in th
 browser.
 
 **It doesn't catch everything, so someone has to read the text before it goes.** Names
-and street addresses still get sent. So do numbers written in a way it doesn't know.
-Version 0.3.2 and older also send `$1500`, `+14155550132` and
-`Account Number: 000123456789`.
+and street addresses still get sent. So do card and other numbers written in a way it
+doesn't know. Version 0.3.2, the newest on npm on 1 January 2027, also sends
+`Visa4111111111111111`, `$1500`, `+14155550132` and `Account Number: 000123456789`.
 
 ## Try it
 
@@ -83,12 +83,12 @@ click yes. The library refuses text that was never approved, unless your code ca
 [your own call to the AI](docs/API.md#calling-a-real-model) in place of the stand-in.
 
 If the AI changes a label to `[CARD 1]`, the person sees that and not the number. If it
-makes up a `[CARD_9]`, you get an error. If it mixes up two real labels, the wrong
+makes up `[CARD_9]`, you get an error. If it mixes up two real labels, the wrong
 person's number is put back and nothing warns you.
 
 The approval screen in our [demo](docs/QUICKSTART.md):
 
-![Each private value next to its label, the exact text that will be sent, and a button to approve it](docs/assets/review-step.png)
+![Each hidden value next to its label, the exact text that will be sent, and a button to approve it](docs/assets/review-step.png)
 
 ## What it finds
 
@@ -100,8 +100,7 @@ international bank account numbers (IBANs). It also hides numbers after
 Everything else is sent, apart from a few names and shops built in for the demo.
 [See the full list](docs/DETECTION.md).
 
-Those amounts and dates are always hidden, so the AI can't total a bill. It can still
-explain a charge or write a reply.
+Those amounts and dates are always hidden, so the AI can't total a bill.
 
 ## When to use it
 
@@ -114,12 +113,12 @@ text.
 
 - It misses a value written like `4111, 1111, 1111, 1111`, `123-45.6789`,
   `ada at example dot com` or `4155550132`.
+- The expiry date and security code next to a card are sent.
 - It does not make text anonymous. Names stay, and the words around the labels can
   point to a person.
 - If other code in your app calls the AI directly, nothing is hidden.
 - It keeps the real values in memory only, until the page reloads.
 - A bad browser extension or a hacked package can read the real values.
-- It can't control what the AI company does with the text.
 - It takes at most 512 KiB of text.
 
 ## Learn more

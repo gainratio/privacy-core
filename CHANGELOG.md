@@ -34,7 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `$1.5 million` as `[AMOUNT_1].5 million`.
 - **The same number written twice is hidden twice.** A second copy without its label, or in
   another style, was sent, or made the whole redaction stop with `ResidualValueError`. Now
-  both are hidden. The check behind that error stays, as a safety net.
+  it is hidden too. Some copies are still sent: some that touch letters, ones with gaps
+  wider than three spaces, and amounts without their sign. The check behind that error
+  stays, as a safety net.
 - **Large hostile input no longer freezes the page.** 512 KiB of `$1,` took 0.3.2 about 100
   seconds. The slowest text we could build now takes about half a second in Node, and less
   than one second in Chromium, Firefox and Safari's engine.
@@ -73,6 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The demo carries the project's name and uses plain words. It says that it misses some
   things, and that most names and street addresses are sent as they are. It used to say that
   only placeholders reach the AI company, and then sent names. Its pictures are new.
+- `docs/QUICKSTART.md` shows how to send earlier chat messages along. A test runs the
+  example.
 
 ## [0.3.2] — 2026-10-04
 

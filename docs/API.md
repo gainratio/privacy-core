@@ -219,7 +219,8 @@ Receipts give you tamper-evidence after the fact, not a trustworthy host.
 ## Calling a real model
 
 `NoLLMProvider`, used in the examples here, only pretends to be an AI. To use a real
-one, put one of these in its place. The rest of your code stays the same.
+one, put one of these in its place. The rest of your code stays the same. For a chat, see
+how to [send the earlier messages along](QUICKSTART.md#send-earlier-chat-messages-along).
 
 ### Your own call
 
@@ -353,9 +354,10 @@ Everything `src/index.ts` exports, and nothing more:
 
 Typed fail-closed errors are exported too, all extending the `PrivacyCoreError`
 base class: `ForgedPayloadError`, `InputTooLargeError`, `MalformedProviderResponseError`,
-`MissingApiKeyError`, `MissingBypassReasonError`, `PlaceholderCollisionError`,
-`ProviderResponseTooLargeError`, `ProviderTimeoutError`, `ResidualValueError`,
-`UnapprovedPayloadError`, `UnresolvedPlaceholderError`, `VaultMismatchError`.
+`MissingApiKeyError`, `PlaceholderCollisionError`, `ProviderResponseTooLargeError`,
+`ProviderTimeoutError`, `ResidualValueError`, `UnapprovedPayloadError`,
+`UnresolvedPlaceholderError`, `VaultMismatchError`. From the next version:
+`MissingBypassReasonError`.
 
 The brand factory (`mintPendingRedaction`) and the `SYNTHETIC_STATEMENT` fixture
 are intentionally **not** on the front door — a payload can be earned, not

@@ -3,8 +3,7 @@
 This page is for people who want to change the library itself. It takes you from a fresh
 clone to a passing build and your first change. Every command below was run from a fresh
 clone on macOS on 25 Sep 2026, and the times are from that run, with a warm pnpm cache.
-The checks were run again on 1 Jan 2027, and the test counts are from that one. Back to
-the [README](../README.md).
+Back to the [README](../README.md).
 
 ## 1. What you need
 
@@ -41,12 +40,9 @@ pnpm exec playwright install chromium                # 3s if cached; about a min
 pnpm test                                            # 14s
 ```
 
-Success for `pnpm test` looks like this at the end:
+If it worked, `pnpm test` says that every test passed, and then:
 
 ```text
- Test Files  31 passed (31)
-      Tests  376 passed (376)
-...
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
 -------------------|---------|----------|---------|---------|-------------------
@@ -86,10 +82,10 @@ pass in CI.
 | `src/redact.ts`, `src/vault.ts`, `src/rehydrate.ts` | Swap values for labels, hold the real values in memory, put them back. |
 | `src/egress.ts` | `approve()`, `guardedProvider()` and the typed payload that providers require. |
 | `src/egressReceipt.ts` | Optional signed receipts, and `DETECTOR_VERSION`. |
-| `src/providers/` | `NoLLMProvider` (offline echo), `OpenRouterProvider`, `makeProvider`. |
+| `src/providers/` | `NoLLMProvider` (offline stand-in), `OpenRouterProvider`, `makeProvider`. |
 | `test/` | Vitest unit tests. `detector-completeness.test.ts` sends twelve common formats and checks what reaches the network. `readme.contract.test.ts` runs the examples in the README and in [DETECTION.md](DETECTION.md). |
 | `e2e/` | Playwright tests that drive the demo and fail if a real value appears in the outgoing request. |
-| `examples/try.mjs` | The README example. A test runs it and compares the output with the README. |
+| `examples/try.mjs`, `examples/chat.mjs` | The examples in the README and in [QUICKSTART.md](QUICKSTART.md). A test runs them and compares the output with the page. |
 | `examples/demo/` | The Vite browser demo. It uses only the public API. |
 
 More on how these fit together: [Architecture](ARCHITECTURE.md).
@@ -132,9 +128,9 @@ Test first.
      (never edit an old one),
    - update the three assertions in that file that expect the current version.
 
-5. Add `Target` to the shops in the table in [DETECTION.md](DETECTION.md) (a test runs
-   the examples there), and a line to `CHANGELOG.md`. Run `pnpm lint:fix`, then `pnpm gate`
-   again. We did exactly these steps on a fresh clone: 378 tests passed.
+5. In the table in [DETECTION.md](DETECTION.md), write "From the next version: `Target`"
+   after the last shop (a test runs the examples there). Add a line to `CHANGELOG.md`. Run
+   `pnpm lint:fix`, then `pnpm gate` again. Now it passes.
 
 Changes that do not touch the rules (a bug fix in `rehydrate`, a provider option)
 skip step 4.

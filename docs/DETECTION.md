@@ -25,18 +25,26 @@ example in the table against both.
 | Anything else | nothing | `12 Main Street, Springfield`, and all other words and numbers |
 
 A number that is split over the cells of a table is sent too, and one that runs over the end
-of a line often is. From the next version: a card is found there, and so is a Social Security
-number that breaks after a dash.
+of a line often is. From the next version: a card that runs over the end of a line is found if
+a word stands right in front of it, and a Social Security number if the line ends after a
+dash. Numbers split over table cells are still sent.
 
 ## The same number twice
 
-Once a number is found, every other copy of it in that text has to be hidden as well,
-because somebody who sees one label believes the number is gone. Version 0.3.2 hides a copy
-only if it is also written in a way from the table. Else it sends the copy, or stops with an
-error if the two are written the same.
+Somebody who sees one label believes the number is gone, so the other copies of it in the
+text matter just as much. Version 0.3.2 hides a copy only if it is also written in a way from
+the table. Else it sends the copy, or stops with an error if the two are written the same.
 
-From the next version: every copy is hidden, without its label and however it is spaced. In
-`Account number: 000123456789`, then `I typed 0001-2345-6789`, both go.
+From the next version: copies are hidden too, without a label in front and in other groups.
+In `Account number: 000123456789`, then `I typed 0001-2345-6789`, both go. A card
+typed in two ways gets two labels: `4111 1111 1111 1111 or 4111111111111111` goes out as
+`[CARD_1] or [CARD_2]`. Some copies are still sent:
+
+- Some that touch letters. `Account number: 000123456789, ref000123456789` goes out as
+  `Account number: [ACCOUNT_1], ref000123456789`
+- Gaps wider than three spaces. `SSN 123456789, or 123    45    6789` goes out as
+  `SSN [SSN_1], or 123    45    6789`
+- Amounts without their sign. `$1500, yes, 1500` goes out as `[AMOUNT_1], yes, 1500`
 
 ## Partly hidden
 
@@ -67,6 +75,7 @@ Some ordinary text looks just like a private value, and then the AI can't use it
   check for card numbers.
 - `Order 112-3456789-1234562` goes out as `Order [CARD_1]`. One in ten order numbers in this
   style passes that check, too.
+- `echo $1` goes out as `echo [AMOUNT_1]`
 
 The next version knows more ways to write a value, so it also takes more of these:
 

@@ -1,12 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import {
-  redactForEgress as redactWith032,
-  Vault as VaultOf032,
-} from "privacy-core-0.3.2";
+import * as published from "privacy-core-0.3.2";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MERCHANTS, NAMES } from "../src/detect/patterns.js";
+import * as library from "../src/index.js";
 import {
   approve,
   guardedProvider,
@@ -101,13 +99,14 @@ const sentAs = async (typed: string): Promise<string> =>
 
 /** The same for the published 0.3.2, which people who install it have. */
 const sentBy032 = async (typed: string): Promise<string> =>
-  (await redactWith032(typed, new VaultOf032())).redactedText;
+  (await published.redactForEgress(typed, new published.Vault())).redactedText;
 
 /** One label and nothing else, apart from the words in front of it. */
 const ALL_HIDDEN = /^[A-Za-z: ]*\[[A-Z]+_1\]$/;
 
-/** What the first screen says that 0.3.2 and older send. This code hides all of it. */
+/** What the first screen says that 0.3.2 sends. This code hides all of it. */
 const SENT_BY_032 = [
+  "Visa4111111111111111",
   "$1500",
   "+14155550132",
   "Account Number: 000123456789",
@@ -122,7 +121,6 @@ const MISSED = [
 ] as const;
 
 const BANNED = [
-  /\bnorthstar\b/i,
   /\bseam\b/i,
   /\blego\b/i,
   /trust envelope/i,
@@ -177,10 +175,13 @@ describe("README contract", () => {
   });
 
   it.each(SENT_BY_032)(
-    "warns before anything else that 0.3.2 and older send %s",
+    "warns before anything else that 0.3.2 sends %s",
     async (typed) => {
       const opening = readme.slice(0, at("## Try it"));
-      expect(opening).toMatch(/Version\s+0\.3\.2\s+and\s+older\s+also\s+send/);
+      // With a date, so that it stays true when there is a newer one.
+      expect(opening).toMatch(
+        /Version\s+0\.3\.2,\s+the\s+newest\s+on\s+npm\s+on\s+1\s+January\s+2027,\s+also\s+sends/,
+      );
       expect(opening).toContain(`\`${typed}\``);
       expect(await sentBy032(typed)).toBe(typed);
       expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
@@ -267,6 +268,15 @@ describe("README contract", () => {
     expect(await sentAs(typed)).toBe(typed);
   });
 
+  it("owns up to sending the expiry date and the security code", async () => {
+    expect(section("## What it does not do")).toMatch(
+      /expiry\s+date\s+and\s+security\s+code\s+next\s+to\s+a\s+card\s+are\s+sent/,
+    );
+    expect(await sentAs("Visa 4242 4242 4242 4242, 12/27, CVV 123")).toBe(
+      "Visa [CARD_1], 12/27, CVV 123",
+    );
+  });
+
   it("owns up to the few names and shops that are built in for the demo", () => {
     expect(section("## What it finds")).toMatch(
       /a\s+few\s+names\s+and\s+shops\s+built\s+in/,
@@ -313,25 +323,28 @@ describe("README contract", () => {
   });
 });
 
-describe("the README example is real", () => {
-  const tryIt = section("## Try it");
-  const example = join(root, "examples/try.mjs");
+describe.each([
+  ["README.md", "examples/try.mjs"],
+  ["docs/QUICKSTART.md", "examples/chat.mjs"],
+])("the example in %s is real", (page, file) => {
+  const shown = readFileSync(join(root, page), "utf8");
+  const example = join(root, file);
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("quotes examples/try.mjs exactly", () => {
-    expect(fenced(tryIt, "js")).toBe(readFileSync(example, "utf8"));
+  it(`quotes ${file} exactly`, () => {
+    expect(fenced(shown, "js")).toBe(readFileSync(example, "utf8"));
   });
 
-  it("pastes exactly what examples/try.mjs prints", async () => {
+  it(`pastes exactly what ${file} prints`, async () => {
     const printed: string[] = [];
     vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
       printed.push(args.join(" "));
     });
     await import(/* @vite-ignore */ pathToFileURL(example).href);
-    expect(fenced(tryIt, "text")).toBe(`${printed.join("\n")}\n`);
+    expect(fenced(shown, "text")).toBe(`${printed.join("\n")}\n`);
   });
 });
 
@@ -416,6 +429,16 @@ describe("docs/API.md", () => {
 
   it("says which published version its examples were run against", () => {
     expect(api).toContain(`version ${pkg.version}`);
+  });
+
+  it("lists every error, and marks the one that 0.3.2 doesn't have", () => {
+    const errors = Object.keys(library).filter((name) => /Error$/.test(name));
+    for (const name of errors) expect(api).toContain(`\`${name}\``);
+    const unpublished = errors.filter((name) => !(name in published));
+    expect(unpublished).toEqual(["MissingBypassReasonError"]);
+    expect(api).toMatch(
+      /From\s+the\s+next\s+version:\s+`MissingBypassReasonError`/,
+    );
   });
 
   const ANSWER = "I refunded [CARD_1].";
