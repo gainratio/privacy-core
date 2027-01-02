@@ -16,7 +16,7 @@ The job does two things, in this order:
 1. It runs a guard that our repositories share. The guard makes sure the code being tested
    is exactly the public commit it claims to be, then checks the git history and the
    workflow files. It lives in `github.com/gainratio/ci`, and `dagger.json` pins it to
-   commit `8420264d5560b0817579d9c5323ae3a69ce4558d`.
+   commit `03e7c5cb184e3b91fafa1ee65b87e4e0da3df185`.
 2. It runs this repo's own checks: `pnpm gate`, a test of the npm publishing setup, a
    dependency audit, a scan for secrets, and a check of the workflow files.
 
