@@ -28,6 +28,7 @@ const readme = readFileSync(join(root, "README.md"), "utf8");
 const api = readFileSync(join(root, "docs/API.md"), "utf8");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
   description: string;
+  packageManager: string;
   version: string;
 };
 
@@ -347,6 +348,18 @@ describe.each([
     expect(fenced(shown, "text")).toBe(`${printed.join("\n")}\n`);
   });
 });
+
+/** Node 25 and newer come without corepack, so `corepack enable` is no way to get pnpm. */
+describe.each(["docs/QUICKSTART.md", "docs/GETTING_STARTED.md", "docs/CI.md"])(
+  "%s",
+  (path) => {
+    it("installs the pnpm version that package.json names, without corepack", () => {
+      const page = readFileSync(join(root, path), "utf8");
+      expect(page).toContain(`npm install -g ${pkg.packageManager}`);
+      expect(page).not.toContain("corepack enable");
+    });
+  },
+);
 
 describe("docs/DETECTION.md", () => {
   const page = readFileSync(join(root, "docs/DETECTION.md"), "utf8");

@@ -12,7 +12,8 @@ walkthrough](https://open-source.gainratio.com/privacy-core/).
 ## Run it (no API key needed)
 
 ```bash
-# Prereqs: Node >= 22.13, pnpm (pinned via packageManager). From the repo root:
+# You need Node 22.13 or newer. From the repo root:
+npm install -g pnpm@11.5.0   # not needed if you have pnpm
 pnpm install && pnpm demo
 ```
 

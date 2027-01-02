@@ -77,6 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only placeholders reach the AI company, and then sent names. Its pictures are new.
 - `docs/QUICKSTART.md` shows how to send earlier chat messages along. A test runs the
   example.
+- The guides install pnpm with npm. They used `corepack`, which Node 25 and newer no longer
+  bring along.
 
 ## [0.3.2] — 2026-10-04
 

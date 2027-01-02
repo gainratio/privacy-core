@@ -3,14 +3,15 @@
 This page is for people who want to change the library itself. It takes you from a fresh
 clone to a passing build and your first change. Every command below was run from a fresh
 clone on macOS on 25 Sep 2026, and the times are from that run, with a warm pnpm cache.
-Back to the [README](../README.md).
+Only the line that installs pnpm is newer, from 1 Jan 2027. Back to the
+[README](../README.md).
 
 ## 1. What you need
 
 | Tool | Version | How to get it |
 | --- | --- | --- |
 | Node.js | 24.x (CI uses 24.16.0; `package.json` allows 22.13+) | [nodejs.org](https://nodejs.org), or `nvm install 24` |
-| pnpm | 11.5.0, pinned in `package.json` | `corepack enable` (ships with Node) |
+| pnpm | 11.5.0, pinned in `package.json` | `npm install -g pnpm@11.5.0` |
 | Chromium for Playwright | whatever `@playwright/test` asks for | `pnpm exec playwright install chromium` (step 2) |
 | Git and the `gh` CLI | any recent | for cloning and opening PRs |
 
@@ -18,9 +19,10 @@ You do not need Docker or Dagger for local work. CI runs the same check inside D
 
 Traps we actually hit:
 
-- **Node 26 breaks the corepack pnpm shim.** Running `pnpm` under Node 26.5 fails with
-  `ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING`. Switch to Node 24 (`nvm use 24`) and run
-  `corepack enable` again.
+- **Corepack's `pnpm` gets in the way.** Node 24 and older come with corepack, which may
+  have put a `pnpm` of its own where npm wants to put it. Then npm stops with `EEXIST`. Under
+  Node 26.5 that `pnpm` didn't even start (`ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING`). Run
+  `corepack disable pnpm`, then install pnpm again.
 - **Something else on port 5173 breaks the browser tests.** The Playwright tests
   reuse any server already on port 5173. If it is not this demo (another project's dev
   server, or a `pnpm demo` you left running), both browser tests fail with
@@ -34,7 +36,7 @@ Traps we actually hit:
 ```bash
 git clone https://github.com/gainratio/privacy-core   # 1s
 cd privacy-core
-corepack enable                                      # 0s
+npm install -g pnpm@11.5.0                           # 6s
 pnpm install                                         # 1s (warm cache; allow a minute cold)
 pnpm exec playwright install chromium                # 3s if cached; about a minute the first time
 pnpm test                                            # 14s
