@@ -69,6 +69,7 @@
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.2",
     "@vitest/coverage-v8": "^5.0.1",
+    "privacy-core-0.3.2": "npm:@gainratio/privacy-core@0.3.2",
     "typescript": "^7.0.2",
     "vitest": "^5.0.1",
     "yaml": "^2.9.1"
