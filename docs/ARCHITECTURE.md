@@ -94,7 +94,11 @@ flowchart TD
 | `src/vault.ts` | `Vault` — reversible token↔value map (in-memory, v0) |
 | `src/detect/detector.ts` | `detect()` — runs patterns + dictionaries over both readings, retries checksum-rejected matches shorter, finds other copies of a number, merges overlaps into their union |
 | `src/detect/normalize.ts` | The second reading: the same text, position by position, in the spelling the rules are written for |
-| `src/detect/patterns.ts` | The deterministic ruleset (generic + finance packs) |
+| `src/detect/patterns.ts` | The list of all rules, in order of priority, and the short lists of shops and names |
+| `src/detect/kinds/` | The rules themselves, one file for each kind of value: `card.ts`, `email.ts`, `phone.ts`, … |
+| `src/detect/rule.ts` | `Rule` — a pattern, and a checksum if the kind has one |
+| `src/detect/labelled.ts` | `labelled()` — a number that is private because of the word in front of it |
+| `src/detect/pieces.ts` | Small pieces of pattern that several kinds share |
 | `src/detect/checksums.ts` | Luhn (cards), IBAN mod-97, SSA issuance rules (unseparated SSNs) |
 | `src/providers/factory.ts` | `makeProvider` — OpenRouter or the offline stand-in |
 | `src/providers/nollm.ts` | `NoLLMProvider` — offline stand-in, no API key needed |

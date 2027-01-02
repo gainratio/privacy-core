@@ -78,7 +78,8 @@ pass in CI.
 | Path | What it is |
 | --- | --- |
 | `src/index.ts` | The public API. Everything a user can import. Must stay browser-safe (no `node:` imports). |
-| `src/detect/patterns.ts` | The detection rules: regexes, plus the small merchant and name lists. |
+| `src/detect/kinds/` | The detection rules, one file for each kind of value: `card.ts`, `email.ts`, `phone.ts` and so on. |
+| `src/detect/patterns.ts` | The list that puts the rules together, plus the small merchant and name lists. |
 | `src/detect/checksums.ts` | Number checks: Luhn for cards, mod-97 for IBANs, SSA rules for bare SSNs. |
 | `src/detect/detector.ts` | `detect()`: runs the rules and merges overlapping matches. |
 | `src/redact.ts`, `src/vault.ts`, `src/rehydrate.ts` | Swap values for labels, hold the real values in memory, put them back. |

@@ -1,6 +1,7 @@
 import type { EntityType, Span } from "../types.js";
 import { normalized } from "./normalize.js";
-import { MERCHANTS, NAMES, RULES, type Rule } from "./patterns.js";
+import { MERCHANTS, NAMES, RULES } from "./patterns.js";
+import type { Rule } from "./rule.js";
 
 function dictSpans(
   text: string,
