@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { IBAN_LENGTHS } from "../src/detect/checksums.js";
 import { RULES } from "../src/detect/patterns.js";
 import {
   detect,
@@ -499,6 +500,17 @@ describe("an IBAN followed by more text is found for every country and separator
       }
     });
   }
+
+  it("finds one from every country in small letters, with dashes", () => {
+    for (const [country, length] of Object.entries(IBAN_LENGTHS)) {
+      const iban = makeIban(
+        country,
+        "0123456789".repeat(3).slice(0, length - 4),
+      );
+      const typed = grouped(iban, "-").toLowerCase();
+      expect(valuesOf(`Pay ${typed}.`, "IBAN"), typed).toEqual([typed]);
+    }
+  });
 
   it("still finds the same IBANs standalone and compact", () => {
     for (const [, iban] of cases) {

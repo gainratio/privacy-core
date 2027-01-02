@@ -27,13 +27,19 @@ const IBAN_IN_PRINT_RE = new RegExp(
  * people came to see us`), so here the country has to be in the registry and its length
  * has to be right before mod-97 is even tried.
  *
+ * Countries with the same length share one branch. A branch for each of the 89 would take
+ * five times as long to compile, and the first redaction waits for that.
+ *
  * The look at the first four characters is for older versions of Safari's engine. The one
- * in Bun 1.3.5 tries all 89 countries at every word without it.
+ * in Bun 1.3.5 tries all the countries at every word without it.
  */
-const IBAN_OF_ANY_COUNTRY = Object.entries(IBAN_LENGTHS)
-  .map(([country, length]) => {
+const IBAN_OF_ANY_COUNTRY = [...new Set(Object.values(IBAN_LENGTHS))]
+  .map((length) => {
+    const countries = Object.keys(IBAN_LENGTHS).filter(
+      (country) => IBAN_LENGTHS[country] === length,
+    );
     const rest = length - IBAN_HEAD;
-    return String.raw`${country}${ANY_GAP}\d{2}(?:${ANY_GAP}[A-Z0-9]){${rest}}`;
+    return String.raw`(?:${countries.join("|")})${ANY_GAP}\d{2}(?:${ANY_GAP}[A-Z0-9]){${rest}}`;
   })
   .join("|");
 const IBAN_ANY_STYLE_RE = new RegExp(
@@ -46,8 +52,9 @@ const IBAN_ANY_STYLE_RE = new RegExp(
  * like `is 17 minutes from the harbor to`. But an IBAN is mostly digits.
  */
 function validAndMostlyDigits(iban: string): boolean {
-  const count = (kind: RegExp) => iban.match(kind)?.length ?? 0;
-  return count(/\d/g) >= count(/[A-Z]/gi) && ibanValid(iban);
+  const digits = iban.replace(/\D/g, "");
+  const letters = iban.replace(/[^A-Z]/gi, "");
+  return digits.length >= letters.length && ibanValid(iban);
 }
 
 export const IBAN_RULES: readonly Rule[] = [
