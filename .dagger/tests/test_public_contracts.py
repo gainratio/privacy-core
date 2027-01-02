@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 
 import dagger
 import pytest
@@ -99,6 +100,20 @@ class RecordingFoundation:
     def guard(self, source: dagger.Directory, repository: str, commit_sha: str) -> dagger.Container:
         assert (source, repository, commit_sha) == (self.bound, self.repository, VALID_SHA)
         return cast(dagger.Container, RecordingSync("guard", self.events, self.error))
+
+
+class RecordingGraph:
+    """Record every call on a lazy Dagger object, whatever it is."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[object, ...]] = []
+
+    def __getattr__(self, name: str) -> Callable[..., Self]:
+        def record(*arguments: object, **_options: object) -> Self:
+            self.calls.append((name, *arguments))
+            return self
+
+        return record
 
 
 class RecordingDag:
@@ -207,6 +222,26 @@ def test_should_pin_node_and_the_repository_package_manager() -> None:
     assert module is not None
     assert "node:24.16.0-bookworm-slim@sha256:" in module.NODE_IMAGE
     assert module.PNPM_VERSION == "11.5.0"
+
+
+def test_should_run_these_tests_with_the_bindings_the_engine_generated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given
+    graph = RecordingGraph()
+    monkeypatch.setattr(main_module, "dag", graph)
+
+    # When
+    PrivacyCore.__new__(PrivacyCore)._module_gate(cast(dagger.Directory, "source"))
+
+    # Then
+    assert graph.calls[:3] == [("current_module",), ("source",), ("directory", "sdk")]
+    assert graph.calls[-4:] == [
+        ("with_directory", "/src", "source"),
+        ("with_directory", "/src/.dagger/sdk", graph),
+        ("with_workdir", "/src/.dagger"),
+        ("with_exec", ["uv", "run", "--frozen", "--all-extras", "poe", "gate"]),
+    ]
 
 
 def test_should_scan_snapshot_history_and_both_workflow_extensions() -> None:
@@ -685,31 +720,28 @@ def test_should_probe_npm_provenance_in_exactly_the_publisher_container(
     assert container.calls[-1] == ("exec", ["node", "/probe/provenance-probe.mts"])
 
 
-def test_should_run_the_provenance_probe_in_the_canonical_gate(
+def test_should_run_the_module_gate_and_the_provenance_probe_in_the_canonical_gate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Given
     events: list[str] = []
     core = PrivacyCore.__new__(PrivacyCore)
-    for name in ("_quality", "_provenance_probe", "_dependency_audit", "_workflow_security"):
-        monkeypatch.setattr(
-            core,
-            name,
-            lambda *_args, label=name: RecordingSync(label, events),
-        )
-    monkeypatch.setattr(core, "_secret_scan", lambda *_args: RecordingSync("_secret_scan", events))
-
-    # When
-    asyncio.run(core._run_ci(cast(dagger.Directory, "source"), VALID_SHA))
-
-    # Then
-    assert events == [
+    checks = (
+        "_module_gate",
         "_quality",
         "_provenance_probe",
         "_dependency_audit",
         "_secret_scan",
         "_workflow_security",
-    ]
+    )
+    for name in checks:
+        monkeypatch.setattr(core, name, lambda *_args, label=name: RecordingSync(label, events))
+
+    # When
+    asyncio.run(core._run_ci(cast(dagger.Directory, "source"), VALID_SHA))
+
+    # Then
+    assert events == list(checks)
 
 
 def test_should_hand_npm_publish_a_path_it_can_never_read_as_a_spec(

@@ -128,6 +128,18 @@ describe("Dagger CI/CD ingress", () => {
     });
     expect(ingress.every((step) => typeof step.run !== "string")).toBe(true);
   });
+
+  // Checked from out here: `.dagger/tests` can't tell anybody that nobody runs them.
+  it("runs the tests of the CI module itself", () => {
+    const module = resolve(
+      import.meta.dirname,
+      "../.dagger/src/privacy_core/main.py",
+    );
+
+    expect(readFileSync(module, "utf8")).toContain(
+      "await self._module_gate(source).sync()",
+    );
+  });
 });
 
 describe("exact Dagger npm release bridge", () => {
