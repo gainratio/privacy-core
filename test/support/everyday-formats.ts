@@ -327,6 +327,7 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "IBAN: «GB82  WEST  1234  5698  7654  32»",
       "IBAN: «GB 82 WEST 1234 5698 7654 32»",
       "IBAN«GB82WEST12345698765432»",
+      "IBAN:«GB82WEST12345698765432»Statement",
       // Presidio, typed in lower case or with hyphens
       "Pay «de89 3704 0044 0532 0130 00» by Friday.",
       "«BE71-0961-2345-6769»",

@@ -167,7 +167,7 @@ See [SECURITY.md](../SECURITY.md) for reporting a vulnerability.
 | Nothing the published 0.3.2 redacts stops being redacted | [`test/v032-recall-floor.test.ts`](../test/v032-recall-floor.test.ts) (that package itself, installed from npm, on 40,000 lines of random text) |
 | A raw string cannot reach a provider | [`test/brand-compile-proof.test.ts`](../test/brand-compile-proof.test.ts) and `pnpm build` |
 | Large input stays fast: 512 KiB of daily prices, or of text built to slow down any of the rules, is redacted in under 1.5 s of processor time (about half a second for the slowest, on a Mac with Node 24) | [`test/detection-regressions.test.ts`](../test/detection-regressions.test.ts), timed outside coverage instrumentation |
-| The ways to write a value that the table calls hidden never reach the network, in a real browser | `pnpm test:e2e` pastes 262 made-up examples into the demo and compares the request with what may be sent |
+| The ways to write a value that the table calls hidden never reach the network, in a real browser | `pnpm test:e2e` pastes 263 made-up examples into the demo and compares the request with what may be sent |
 | Tables of ordinary numbers lose no more than with 0.3.2, with the exceptions the [detection page](DETECTION.md#hidden-by-mistake) names | [`test/ordinary-tables.test.ts`](../test/ordinary-tables.test.ts) (the same package, on 12,000 random tables) |
 | Every source line and branch is exercised | Vitest coverage thresholds pinned at 100% in `pnpm gate` |
 

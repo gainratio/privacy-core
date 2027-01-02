@@ -131,7 +131,8 @@ tables and order numbers.
   and so must the length for that country. If the country isn't in the official list of
   IBANs, any length from 15 works. SWIFT codes and UK sort codes are sent. From the next
   version: small letters and any groups work too, for the countries in that list, as long as
-  at least half of the IBAN is digits. English sentences can look like one.
+  at least half of the IBAN is digits. English sentences can look like one. The next word can
+  touch its end, and the word `IBAN` its beginning.
 - **Account and routing numbers** are found only after `Account number:` or
   `Routing number:`, spelled exactly like that. An account number has 6 to 17 digits and a
   routing number has 9, with no gaps. A shorter account number could be a year or an
@@ -166,8 +167,8 @@ tables and order numbers.
 
 - [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) runs every example in
   the table and in the lists above, against the published 0.3.2 and against this code.
-- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 311 made-up examples
-  with a private value in them. Version 0.3.2 hides 35 of them and this code hides 262. It
+- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 312 made-up examples
+  with a private value in them. Version 0.3.2 hides 35 of them and this code hides 263. It
   also has 137 ordinary lines. Version 0.3.2 takes something out of 10 and this code out of
   16.
 - [`test/ordinary-tables.test.ts`](../test/ordinary-tables.test.ts) makes 12,000 random

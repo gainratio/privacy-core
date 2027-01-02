@@ -240,7 +240,7 @@ describe("the count, before (0.3.2) and after", () => {
       ["AMOUNT", 44, 2, 39],
       ["DATE", 31, 2, 23],
       ["EMAIL", 25, 7, 20],
-      ["IBAN", 11, 2, 11],
+      ["IBAN", 12, 2, 12],
       ["OTHER", 7, 0, 0],
     ]);
     const total = (column: 1 | 2 | 3) =>

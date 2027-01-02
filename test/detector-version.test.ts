@@ -66,7 +66,7 @@ const RULESET_GOLDENS: Readonly<Record<string, string>> = {
   // two lines, or stuck to a word; addresses with more marks, spelled out, or in a link;
   // IBANs in small letters or with dashes; amounts without commas, in other currencies,
   // with "K" or "million"; dates in seven more layouts.
-  "4": "sha256:562969909dbcb193aad399bf0be85ac9877908129918d6c0d0ae268d3715db71",
+  "4": "sha256:d05086f46e65ca2832134c13c9822d83619befe0efc5f141da77d75e91b39e22",
 };
 
 describe("detector version (which ruleset screened a sealed receipt)", () => {

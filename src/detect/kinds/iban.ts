@@ -22,10 +22,10 @@ const IBAN_IN_PRINT_RE = new RegExp(
 );
 
 /**
- * An IBAN in small letters, with dots, dashes or wide gaps, or stuck to the word
- * IBAN. English text in any case can look like one (`it26 people came to see us`),
- * so here the country has to be in the registry and its length has to be right
- * before mod-97 is even tried.
+ * An IBAN in small letters, with dots, dashes or wide gaps, or with a word stuck to it:
+ * IBAN in front, or any word behind. English text in any case can look like one (`it26
+ * people came to see us`), so here the country has to be in the registry and its length
+ * has to be right before mod-97 is even tried.
  *
  * The look at the first four characters is for older versions of Safari's engine. The one
  * in Bun 1.3.5 tries all 89 countries at every word without it.
@@ -37,7 +37,7 @@ const IBAN_OF_ANY_COUNTRY = Object.entries(IBAN_LENGTHS)
   })
   .join("|");
 const IBAN_ANY_STYLE_RE = new RegExp(
-  String.raw`(?=[A-Z]{2}${ANY_GAP}\d{2})(?:(?<![A-Z0-9])|(?<=IBAN))(?:${IBAN_OF_ANY_COUNTRY})(?![A-Z0-9])`,
+  String.raw`(?=[A-Z]{2}${ANY_GAP}\d{2})(?:(?<![A-Z0-9])|(?<=IBAN))(?:${IBAN_OF_ANY_COUNTRY})(?!\d)`,
   "giu",
 );
 
