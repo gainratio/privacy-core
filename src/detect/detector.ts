@@ -1,4 +1,5 @@
 import type { EntityType, Span } from "../types.js";
+import { LONGEST_IBAN } from "./checksums.js";
 import { normalized } from "./normalize.js";
 import { MERCHANTS, NAMES, RULES } from "./patterns.js";
 import type { Rule } from "./rule.js";
@@ -73,8 +74,8 @@ const NUMBERS: ReadonlySet<EntityType> = new Set<EntityType>([
   "PHONE",
 ]);
 
-/** An IBAN is the longest number, so no copy has more letters and digits than this. */
-const LONGEST_NUMBER = 34;
+/** An IBAN is the longest number, so no copy has more letters and digits than that. */
+const LONGEST_NUMBER = LONGEST_IBAN;
 /** What stands between two pieces of one number: `4111 - 1111`. */
 const WIDEST_GAP = 3;
 /** In the list `1. 415-555-0132` the 1 counts the lines. It is no country code. */

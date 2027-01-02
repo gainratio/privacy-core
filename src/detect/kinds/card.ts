@@ -1,4 +1,4 @@
-import { luhnValid } from "../checksums.js";
+import { cardEnd, luhnValid } from "../checksums.js";
 import { labelled } from "../labelled.js";
 import { DASHES, gap } from "../pieces.js";
 import type { Rule } from "../rule.js";
@@ -73,45 +73,13 @@ function onTwoLines(card: string): boolean {
   return card.split(/[\r\n]+/).length <= 2 && luhnValid(card);
 }
 
-/** A Luhn sum counts every second digit, from the last one back, like this. */
-const doubled = (digit: number) => (digit > 4 ? digit * 2 - 9 : digit * 2);
-
-/**
- * Where the longest card at the start of a rejected `match` ends, if there is one. It
- * ends at a digit with a separator behind it, so it is never cut out of a longer run
- * of digits. It has a card's 13 digits and passes Luhn.
- *
- * One pass, like `shorterIban`. A further digit moves the doubling along by one, so
- * two sums are kept, one of them for a number that ends here and one for a number that
- * goes on, and each digit swaps them. Testing every prefix from scratch took seconds
- * on a long list of single digits.
- */
-function shorterCard(match: string): number | undefined {
-  let longest: number | undefined;
-  let end = 0;
-  let digits = 0;
-  let endsHere = 0;
-  let goesOn = 0;
-  for (let i = 0; i < match.length; i++) {
-    const digit = match.charCodeAt(i) - 48;
-    if (digit >= 0 && digit <= 9) {
-      [endsHere, goesOn] = [goesOn + digit, endsHere + doubled(digit)];
-      digits++;
-      end = i + 1;
-    } else if (digits >= 13 && endsHere % 10 === 0) {
-      longest = end;
-    }
-  }
-  return longest;
-}
-
 export const CARD_RULES: readonly Rule[] = [
   {
     type: "CARD",
     re: CARD_RE,
     accept: luhnValid,
     scan: "every-start",
-    shorter: shorterCard,
+    shorter: cardEnd,
   },
   { type: "CARD", re: CARD_LOOSE_RE, accept: luhnValid },
   {
@@ -119,7 +87,7 @@ export const CARD_RULES: readonly Rule[] = [
     re: CARD_LATER_RE,
     accept: luhnValid,
     scan: "every-start",
-    shorter: shorterCard,
+    shorter: cardEnd,
   },
   { type: "CARD", re: CARD_SPREAD_OUT_RE, accept: onTwoLines },
   {
