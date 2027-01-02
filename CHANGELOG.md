@@ -36,7 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another style, was sent, or made the whole redaction stop with `ResidualValueError`. Now
   both are hidden. The check behind that error stays, as a safety net.
 - **Large hostile input no longer freezes the page.** 512 KiB of `$1,` took 0.3.2 about 100
-  seconds. The slowest input we could build now takes half a second.
+  seconds. The slowest text we could build now takes about half a second in Node, and less
+  than one second in Chromium, Firefox and Safari's engine.
 - `DETECTOR_VERSION` moves to `4`, so signed receipts tell the two rulesets apart.
 - **`unsafeBypass` refuses an empty reason.** The docs said you have to give one, but
   `""` and `"  "` were accepted and logged. Both now throw `MissingBypassReasonError`,
