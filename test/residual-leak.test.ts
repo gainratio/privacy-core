@@ -55,6 +55,11 @@ const TWICE: readonly (readonly [string, string, string])[] = [
     "Account number: [ACCOUNT_1]. I typed [ACCOUNT_2].",
   ],
   [
+    "an account number, without its label and with wide gaps",
+    "Account number: 000123456789. I typed 0001 - 2345 - 6789.",
+    "Account number: [ACCOUNT_1]. I typed [ACCOUNT_2].",
+  ],
+  [
     "an account number, before its label",
     "000123456789 is mine.\nAccount number: 000123456789",
     "[ACCOUNT_1] is mine.\nAccount number: [ACCOUNT_1]",
@@ -117,6 +122,11 @@ const TWICE: readonly (readonly [string, string, string])[] = [
   [
     "an IBAN, in two styles",
     "IBAN GB82 WEST 1234 5698 7654 32, or gb82/west/1234/5698/7654/32",
+    "IBAN [IBAN_1], or [IBAN_2]",
+  ],
+  [
+    "the longest IBAN there can be, the second time in small letters",
+    "IBAN XX96 0110 1012 3456 7890 1234 5678 9012 34, or xx96011010123456789012345678901234",
     "IBAN [IBAN_1], or [IBAN_2]",
   ],
   [

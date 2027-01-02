@@ -43,6 +43,7 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Acct «1234-5678»  450.00  12.50",
       "Account number: «Z12345678»",
       "Account number: «X12-345678»",
+      "Account number: «12345678XY»",
       "Account No. «000123456789»",
       "account no «000123456789»",
       "Account #«000123456789»",
@@ -513,6 +514,7 @@ export const LEFT_ALONE: readonly string[] = [
   "Years:  2023  2024  2025  2026",
   // Tables. These sixteen digits pass the card check.
   "Sales:\n4500\n3200\n1200\n5400",
+  "Sold 4500 3200\n1200\n5400",
   "Actual Budget\n4500 3200\n1200 5400",
   "Sales:  4500  3200  1200  5400",
   "Sales\t4500\t3200\t1200\t5400",

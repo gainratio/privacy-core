@@ -163,9 +163,9 @@ tables and order numbers.
 
 - [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) runs every example in
   the table and in the lists above, against the published 0.3.2 and against this code.
-- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 302 made-up examples
-  with a private value in them. Version 0.3.2 hides 35 of them and this code hides 252. It
-  also has 135 ordinary lines. Version 0.3.2 takes something out of 10 and this code out of
+- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 303 made-up examples
+  with a private value in them. Version 0.3.2 hides 35 of them and this code hides 253. It
+  also has 136 ordinary lines. Version 0.3.2 takes something out of 10 and this code out of
   16.
 - [`test/ordinary-tables.test.ts`](../test/ordinary-tables.test.ts) makes 12,000 random
   tables and 4,000 order numbers, and fails if something is taken out of one that version
