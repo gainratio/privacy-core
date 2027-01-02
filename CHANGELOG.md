@@ -9,20 +9,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Everyday spellings of private values are hidden.** 0.3.2 sent these to the AI:
+  - `Account Number: 000123456789`, and the label in any other case, without "number" or
+    the colon, as `Acct` or `A/C`, or with the number in groups. The same for routing
+    numbers, and for a nine-digit tax ID after `SSN`, `ITIN` or `Tax ID`.
+  - `$1500`, `$1482.10`, `$85K`, `€50`, `EUR 30 000`, `1,500 USD` and `1500 dollars`.
+  - `1/14/2026`, `01/14/26`, `2026-01-14` and `January 14, 2026`.
+  - `+14155550132`, `(415) 5550132`, `+44 20 7946 0958`, and 7 to 30 digits after a label
+    like `Phone:`.
+  - Card numbers with dots, slashes or underscores, or stuck to a word, like
+    `Visa4111111111111111`. After a word, also with wide gaps or over the end of a line.
+    After a label like `Card:`, with any marks between the groups.
+  - `SSN123-45-6789`, `123/45/6789` and `123 - 45 - 6789`.
+  - `ada (at) example.com`, `ada[at]example[dot]com`, and `ada%40example.com` in a link.
+  - IBANs in small letters, with dashes, or with the next word stuck to the end.
+  - Gaps of up to three spaces or marks after a label, a `+` or the country of an IBAN, like
+    `Tel: 030 / 23125014` and `GB 82 WEST 1234 5698 7654 32`.
+  - Digits from any script, like `４１１１` and `٤١١١`, and every value right after a
+    written-out `\n`, as JSON and logs have it.
+  - Numbers and email addresses with invisible characters in them, as some web pages have
+    them.
+
+  This also hides more ordinary text, such as the dates in release notes.
+  `docs/DETECTION.md` lists what is found, what is still missed, and what is hidden by
+  mistake.
+- **Values that were cut in two are hidden whole.** `sean.o'brien@example.com` went out as
+  `sean.o'[EMAIL_1]`, `Account number: 000123-456789` as `Account number: [ACCOUNT_1]-456789`
+  and `$1.5 million` as `[AMOUNT_1].5 million`.
+- **The same number written twice is hidden twice.** A second copy without its label, in
+  another style or stuck to a word was sent, or made the whole redaction stop with
+  `ResidualValueError`. Now it is hidden too. Some copies are still sent, such as phone
+  numbers without their country code and amounts without their sign. `docs/DETECTION.md`
+  lists them. The check behind that error stays, as a safety net.
+- **Large hostile input no longer freezes the page.** 512 KiB of `$1,` took 0.3.2 about 100
+  seconds. The slowest text we could build now takes about half a second in Node, and less
+  than one second in Chromium, Firefox and Safari's engine.
+- `DETECTOR_VERSION` moves to `4`, so signed receipts tell the two rulesets apart.
+- **`unsafeBypass` refuses an empty reason.** The docs said you have to give one, but
+  `""` and `"  "` were accepted and logged. Both now throw `MissingBypassReasonError`,
+  before anything is logged or sent.
 - **A mixed-separator card after another digit group is redacted.** The loose
   card recognizer resumed after a rejected greedy candidate, so `Order 7 4111
   1111-1111 1111` could be skipped when the run starting at `7` failed Luhn. It
   now scans every start and retries word-closing prefixes, like the structured
-  card rule. `DETECTOR_VERSION` moves to `3` because the ruleset changed.
+  card rule. The end of an order number, like `112-3456789-1234567`, is no such start, so
+  these are taken for a card no more often than in 0.3.2.
 
 ### Changed
 
-- **The residual-leak check scans each distinct value once.** `assertNoResidual`
-  compiled a boundary-aware regex and scanned the whole redacted output once per
-  detected span, so a 512 KiB amount-heavy paste (many spans, few distinct values)
-  did the same work repeatedly. It now dedupes span values first. Behaviour is
-  unchanged — the first standalone occurrence of any value still refuses the
-  payload — and the existing 512 KiB bounded-time regression stays green.
+- **The stand-in for the AI uses plain words.** `NoLLMProvider` said "no sensitive values"
+  about a text it had found nothing in, also when there was a name and a home address in
+  it. Now it says that names and street addresses aren't hidden. Its label from
+  `makeProvider` is `a stand-in, not a real AI`.
+- **The check behind `ResidualValueError` reads the text once.** 0.3.2 searched the text
+  again for every value it had hidden, with a regular expression made from that value. A
+  very long value was too much for that, and then stood in the message of a `SyntaxError`.
+  The new check refuses the same texts.
+- **New installs get avow 0.7.0 as soon as it is on npm** (`^0.5.3 || ^0.7.0`), because it
+  closes several ways to get a changed receipt past the check. It refuses a receipt with a
+  field of your own beside the signed ones, and needs Node.js 22.22.2. On an older one, npm
+  keeps 0.5.3.
 
 ### Documentation
 
@@ -32,6 +78,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README and `docs/DETECTION.md` now list the ways of writing a value that 0.3.2 does
   not hide, such as `$1500` and `+14155550132`. A test runs the examples in the table. The
   browser test now also looks for the dates, shops and amounts in the demo's statement.
+- The demo carries the project's name and uses plain words. It says that it misses some
+  things, and that most names and street addresses are sent as they are. It used to say that
+  only placeholders reach the AI company, and then sent names. Its pictures are new.
+- `docs/QUICKSTART.md` shows how to send earlier chat messages along. A test runs the
+  example.
+- The guides install pnpm with npm. They used `corepack`, which Node 25 and newer no longer
+  bring along.
 
 ## [0.3.2] — 2026-10-04
 

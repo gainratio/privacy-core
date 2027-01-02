@@ -1,4 +1,5 @@
 import { detect } from "./detect/detector.js";
+import { normalized } from "./detect/normalize.js";
 import { mintPendingRedaction, type PendingRedaction } from "./egress.js";
 import {
   InputTooLargeError,
@@ -30,53 +31,62 @@ function exceedsInputCap(raw: string): boolean {
   return probe.read < raw.length || probe.written > MAX_REDACTION_INPUT_BYTES;
 }
 
-/** Escape a raw value so it can be embedded literally inside a RegExp. */
-function escapeForRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A run of letters and digits, or one other character that is no space. */
+const WORD = /[A-Za-z0-9]+|[^A-Za-z0-9\s]/gu;
+const LETTER_OR_DIGIT = /[A-Za-z0-9]/;
+
+/** Where each word begins. */
+type Places = ReadonlyMap<string, readonly number[]>;
+
+function placesOfWords(text: string): Places {
+  const places = new Map<string, number[]>();
+  for (const { 0: word, index } of text.matchAll(WORD)) {
+    const same = places.get(word);
+    if (same) same.push(index);
+    else places.set(word, [index]);
+  }
+  return places;
 }
 
 /**
- * Match the value only as a STANDALONE token: no alphanumeric character may sit
- * immediately before or after it. This is the \b-style guard for values whose
- * edges are digits/letters (every label-gated ACCOUNT/ROUTING value is), and it
- * is what separates a real leak (`... 021000021` standalone) from a benign
- * superstring (`0123456789A`, `1002003009`) that merely contains the digits.
- * For a value whose own edge is a non-word char the adjacent guard is simply
- * inert there, degrading to a raw-presence check — safe, since such a value
- * cannot be a substring of a longer alphanumeric token anyway.
+ * Whether `value` stands in `text` as a word of its own. A letter or a digit that touches
+ * it makes it another one: `0123456789A` is no copy of 123456789, and no leak.
  */
-function survivesAsToken(out: string, value: string): boolean {
-  const standalone = new RegExp(
-    `(?<![A-Za-z0-9])${escapeForRegExp(value)}(?![A-Za-z0-9])`,
+function standsIn(text: string, places: Places, value: string): boolean {
+  // Every word of the value has to be there, so look only where the rarest one is.
+  const words = Array.from(value.matchAll(WORD), ({ 0: word, index }) => ({
+    offset: index,
+    starts: places.get(word) ?? [],
+  }));
+  const rarest = words.reduce((a, b) =>
+    b.starts.length < a.starts.length ? b : a,
   );
-  return standalone.test(out);
+  const touched = (at: number) => LETTER_OR_DIGIT.test(text.charAt(at));
+  return rarest.starts.some((start) => {
+    const at = start - rarest.offset;
+    const copy = text.startsWith(value, at);
+    return copy && !touched(at - 1) && !touched(at + value.length);
+  });
 }
 
 /**
- * Fail closed if any detected value survived as a standalone token in the
- * redacted output. The span-by-span rebuild only removes the ranges the
- * detector matched, so a value that recurs where the ruleset did not
- * independently match it (a duplicate copy of a label-gated ACCOUNT/ROUTING
- * number) can slip through. A detected value is one the tool already vaulted as
- * PII; emitting a verbatim standalone copy would leak it, so refuse rather than
- * send. A value that survives only as a substring of a longer alphanumeric
- * token (a benign order id / tracking number) is NOT a leak and does not refuse.
+ * Fail closed if any detected value is still in the redacted output. `detect` covers every
+ * copy of a value it found, so this is the net underneath it. A detected value is one the
+ * tool already vaulted as PII; emitting a copy would leak it, so refuse rather than send.
+ *
+ * The output is read once, however many different values there are.
  */
 function assertNoResidual(out: string, spans: readonly Span[]): void {
-  // One boundary-aware scan per DISTINCT value: an amount-heavy paste repeats
-  // the same few values across many spans, and the check used to recompile and
-  // re-scan the whole output once per span (quadratic on a 512 KiB input).
-  const checked = new Set<string>();
-  for (const s of spans) {
-    if (checked.has(s.value)) continue;
-    checked.add(s.value);
-    if (survivesAsToken(out, s.value)) {
-      throw new ResidualValueError(
-        `a detected ${s.type} value survived redaction and would cross the wire ` +
-          "verbatim (a duplicate the ruleset matched only once) — refusing to " +
-          "emit a payload that leaks a value already known to be PII",
-      );
-    }
+  const sent = normalized(out);
+  const places = placesOfWords(sent);
+  const types = new Map(spans.map(({ type, value }) => [value, type]));
+  for (const [value, type] of types) {
+    if (!standsIn(sent, places, normalized(value))) continue;
+    throw new ResidualValueError(
+      `a detected ${type} value survived redaction and would cross the wire ` +
+        "verbatim (a duplicate the ruleset matched only once) — refusing to " +
+        "emit a payload that leaks a value already known to be PII",
+    );
   }
 }
 

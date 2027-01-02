@@ -1,20 +1,40 @@
-/** Luhn check for card numbers (digits only). */
-export function luhnValid(digits: string): boolean {
-  const d = digits.replace(/\D/g, "");
-  if (d.length < 13 || d.length > 19) return false;
-  let sum = 0;
-  let dbl = false;
-  for (let i = d.length - 1; i >= 0; i--) {
-    let n = d.charCodeAt(i) - 48;
-    if (dbl) {
-      n *= 2;
-      if (n > 9) n -= 9;
-    }
-    sum += n;
-    dbl = !dbl;
+const isDigit = (code: number) => code >= 48 && code <= 57;
+
+/** A payment card number has 13 to 19 digits. */
+const FEWEST_CARD_DIGITS = 13;
+const MOST_CARD_DIGITS = 19;
+
+/** The Luhn check counts every second digit, from the last one back, like this. */
+const doubled = (digit: number) => (digit > 4 ? digit * 2 - 9 : digit * 2);
+
+/**
+ * Where the longest card number at the start of `text` ends, if one begins there: 13 to 19
+ * digits that pass the Luhn check, with anything in between, and no digit right behind.
+ *
+ * One more digit swaps which of the others are doubled. So two sums are kept, one for a
+ * number that ends here and one for a number that goes on, and one pass is enough. Testing
+ * every length from scratch took seconds on a long list of single digits.
+ */
+export function cardEnd(text: string): number | undefined {
+  let longest: number | undefined;
+  let digits = 0;
+  let endsHere = 0;
+  let goesOn = 0;
+  for (let i = 0; i < text.length && digits < MOST_CARD_DIGITS; i++) {
+    const code = text.charCodeAt(i);
+    if (!isDigit(code)) continue;
+    const digit = code - 48;
+    [endsHere, goesOn] = [goesOn + digit, endsHere + doubled(digit)];
+    digits++;
+    const valid = digits >= FEWEST_CARD_DIGITS && endsHere % 10 === 0;
+    if (valid && !isDigit(text.charCodeAt(i + 1))) longest = i + 1;
   }
-  return sum % 10 === 0;
+  return longest;
 }
+
+/** Whether `text` is one card number, from its first digit to its last. */
+export const luhnValid = (text: string): boolean =>
+  cardEnd(text) === text.length;
 
 /**
  * SSA issuance rules for a US SSN candidate (separators are stripped first).
@@ -32,25 +52,71 @@ export function ssnValid(raw: string): boolean {
   return d.slice(3, 5) !== "00" && d.slice(5) !== "0000";
 }
 
-const IBAN_SHAPE = /^[A-Z]{2}\d{2}[A-Z0-9]{1,30}$/;
+/** An IBAN has 15 to 34 letters and digits. */
+export const SHORTEST_IBAN = 15;
+export const LONGEST_IBAN = 34;
+/** It begins with two letters for the country and two check digits. */
+export const IBAN_HEAD = 4;
+
+const IBAN_SHAPE = /^[A-Z]{2}\d{2}[A-Z0-9]+$/;
 
 /**
- * ISO 13616 IBAN mod-97 check. Letters count as two digits (`A` = 10 …
- * `Z` = 35) once the country code and check digits are moved to the end. The
- * rearrangement is read by index and the remainder folded as it goes (reduced
- * only past 1e12, far below 2^53), so no expanded digit string is built — IBAN
- * candidates are tested at every group start of hostile input.
+ * The mod-97 check reads an IBAN as one long number, in which a letter is two digits
+ * (`A` = 10 … `Z` = 35). This adds the next character to it. The remainder is taken only
+ * past 1e12, far below 2^53, so no long number is ever built.
  */
-export function ibanValid(raw: string): boolean {
-  const s = raw.replace(/\s+/g, "").toUpperCase();
-  if (!IBAN_SHAPE.test(s)) return false;
-  let value = 0;
-  for (let i = 4; i < s.length + 4; i++) {
-    const code = s.charCodeAt(i < s.length ? i : i - s.length);
-    value = code >= 65 ? value * 100 + code - 55 : value * 10 + code - 48;
-    if (value >= 1e12) value %= 97;
+function withNext(value: number, code: number): number {
+  const next = code >= 65 ? value * 100 + code - 55 : value * 10 + code - 48;
+  return next >= 1e12 ? next % 97 : next;
+}
+
+/** The check itself, for the `value` of all that follows the head. The head comes last. */
+function passesMod97(value: number, iban: string): boolean {
+  let whole = value;
+  for (let i = 0; i < IBAN_HEAD; i++) {
+    whole = withNext(whole, iban.charCodeAt(i));
   }
-  return value % 97 === 1;
+  return whole % 97 === 1;
+}
+
+/** Whether `raw` passes the ISO 13616 check, in any case and with anything in between. */
+export function ibanValid(raw: string): boolean {
+  const iban = raw.replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  if (!IBAN_SHAPE.test(iban)) return false;
+  let value = 0;
+  for (let i = IBAN_HEAD; i < iban.length; i++) {
+    value = withNext(value, iban.charCodeAt(i));
+  }
+  return passesMod97(value, iban);
+}
+
+/** For a `text` of `[A-Z0-9]` and white space. No white space has a code from 48 to 90. */
+const inWord = (code: number) => code >= 48 && code <= 90;
+
+/**
+ * Where the longest IBAN at the start of `text` ends, if one begins there. It closes a word,
+ * passes mod-97 and is as long as IBANs from its country are. Any length will do for a
+ * country that isn't in `IBAN_LENGTHS`, such as MA, NC or PF.
+ *
+ * One pass: each character is added once, and at the end of a word the head goes onto a
+ * copy. So IBAN-shaped input costs one pass per start, however many groups it has.
+ */
+export function ibanEnd(text: string): number | undefined {
+  const registered = IBAN_LENGTHS[text.slice(0, 2)];
+  const fewest = registered ?? SHORTEST_IBAN;
+  const most = registered ?? LONGEST_IBAN;
+  let longest: number | undefined;
+  let value = 0;
+  let characters = IBAN_HEAD;
+  for (let i = IBAN_HEAD; i < text.length && characters < most; i++) {
+    const code = text.charCodeAt(i);
+    if (!inWord(code)) continue;
+    value = withNext(value, code);
+    characters++;
+    const closes = characters >= fewest && !inWord(text.charCodeAt(i + 1));
+    if (closes && passesMod97(value, text)) longest = i + 1;
+  }
+  return longest;
 }
 
 /**

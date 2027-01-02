@@ -26,7 +26,7 @@ The job does three things, in this order:
 From a clean clone of a public commit:
 
 ```bash
-corepack enable pnpm
+npm install -g pnpm@11.5.0
 pnpm install --frozen-lockfile
 dagger develop
 DAGGER_NO_NAG=1 dagger call ci \

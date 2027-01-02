@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { detect } from "../src/index.js";
+import { processorClock } from "./support/processor-clock.js";
 
 /**
  * ReDoS regression for the IBAN recognizer.
@@ -17,7 +18,7 @@ import { detect } from "../src/index.js";
  * The fix keeps whitespace tolerance (real IBANs are grouped in fours) but
  * replaces the nested quantifier with a single-character unit repeated a bounded
  * number of times, which is linear. This test is a PERFORMANCE assertion, not a
- * correctness one: it fails (by wall-clock) on the vulnerable pattern and passes
+ * correctness one: it fails (by processor time) on the vulnerable pattern and passes
  * comfortably on the linear one.
  */
 describe("IBAN detection is not vulnerable to catastrophic backtracking", () => {
@@ -27,14 +28,17 @@ describe("IBAN detection is not vulnerable to catastrophic backtracking", () => 
   const adversarial = `GB82${"A".repeat(48)}a`;
 
   it("completes an adversarial near-IBAN in well under 50ms", () => {
-    const start = performance.now();
+    // The first two calls also compile the rules, which is not what is timed here.
+    detect(adversarial);
+    detect(adversarial);
+    const elapsed = processorClock();
     const spans = detect(adversarial);
-    const elapsed = performance.now() - start;
+    const took = elapsed();
 
     // The vulnerable pattern spends ~500ms here; the linear one spends <1ms.
     // 50ms is a generous ceiling that still separates the two by an order of
     // magnitude on any CI hardware.
-    expect(elapsed).toBeLessThan(50);
+    expect(took).toBeLessThan(50);
     // And it is genuinely not a valid IBAN, so nothing is (mis)detected.
     expect(spans.filter((s) => s.type === "IBAN")).toHaveLength(0);
   });

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Route, test } from "@playwright/test";
+import { HIDDEN } from "../test/support/everyday-formats.js";
 
 /**
  * The redact → send → rehydrate loop, automated in a real (headless) browser,
@@ -111,8 +112,19 @@ const REQUIRED_TOKENS = [
   "[CARD_3]",
 ];
 
+/**
+ * Every everyday way to write a private value that the unit tests know, a line each.
+ * The private part sits between « and ».
+ */
+const EVERYDAY_LINES = HIDDEN.flatMap(([, lines]) => lines).join("\n");
+
 const SUCCESS_TEXT =
-  "Done. The provider only saw placeholders; real values were restored locally.";
+  "Done. Of your text, the AI got only what step 2 showed. " +
+  "Hidden values in the answer were put back on this device.";
+
+/** Words of the code. Somebody who opens the page for the first time doesn't know them. */
+const OUR_OWN_WORDS =
+  /\b(?:egress|payload|wire|provider|redact|rehydrat|placeholder|fail-closed|echo|NoLLM)/i;
 
 /**
  * Confirm we are driving THIS demo before asserting anything about it.
@@ -127,8 +139,43 @@ async function assertDemoIsMounted(page: import("@playwright/test").Page) {
   await expect(
     page.locator("h1"),
     "the server on :5173 is not the privacy-core demo — stop the other one (lsof -ti tcp:5173)",
-  ).toHaveText("EdgeProc Privacy Core");
+  ).toHaveText("privacy-core");
 }
+
+/** Answers a request the way OpenRouter does. */
+function reply(route: Route, content: string): Promise<void> {
+  return route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ choices: [{ message: { content } }] }),
+  });
+}
+
+test("the page says in plain words what it hides, and what it sends", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await assertDemoIsMounted(page);
+  const intro = page.locator("header p");
+  await expect(intro).toContainText(
+    "Hides card numbers, email addresses and Social Security numbers before text " +
+      "goes to an AI, then puts them back in the answer.",
+  );
+  await expect(intro).toContainText(
+    "most names and street addresses are sent as they are",
+  );
+  await expect(page.locator("#app")).not.toContainText(OUR_OWN_WORDS);
+
+  await page.locator("#input").fill("Maria Lopez pays with 4242424242424242.");
+  await expect(page.locator("#wire")).toHaveText(
+    "Maria Lopez pays with [CARD_1].",
+  );
+
+  const address = "Please send it to Maria Lopez, 12 Main Street, Springfield";
+  await page.locator("#input").fill(address);
+  await expect(page.locator("#set")).toHaveText("Nothing was hidden.");
+  await expect(page.locator("#wire")).toHaveText(address);
+});
 
 test("redact → send → rehydrate: only placeholders cross the wire", async ({
   page,
@@ -167,20 +214,10 @@ test("redact → send → rehydrate: only placeholders cross the wire", async ({
       );
     }
 
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        choices: [
-          {
-            message: {
-              content:
-                "Reviewed [NAME_1]'s statement; largest charge [AMOUNT_1].",
-            },
-          },
-        ],
-      }),
-    });
+    await reply(
+      route,
+      "Reviewed [NAME_1]'s statement; largest charge [AMOUNT_1].",
+    );
   });
 
   await page.goto("/");
@@ -238,19 +275,40 @@ test("redact → send → rehydrate: only placeholders cross the wire", async ({
   });
 });
 
-test("egress receipts + fail-closed refusal are demonstrable in the demo", async ({
+test("no everyday way to write a private value crosses the wire", async ({
+  page,
+}) => {
+  let wireBody = "";
+  await page.route("**/openrouter/**", (route) => {
+    wireBody = route.request().postData() ?? "";
+    return reply(route, "I refunded [CARD_1].");
+  });
+  await page.goto("/");
+  await assertDemoIsMounted(page);
+
+  await page.locator("#input").fill(EVERYDAY_LINES.replace(/[«»]/g, ""));
+  await page.locator("#send").click();
+  await expect(page.locator("#status")).toHaveText(SUCCESS_TEXT);
+
+  // Without its labels, the request holds the words around the private values, letter
+  // for letter, and not one character of a value.
+  const { messages } = JSON.parse(wireBody) as {
+    messages: readonly { readonly content: string }[];
+  };
+  const sent = messages.at(-1)?.content.replace(/\[[A-Z]+_\d+\]/g, "");
+  expect(sent).toBe(EVERYDAY_LINES.replace(/«[^»]*»/g, ""));
+  await expect(page.locator("#answer")).toHaveText(
+    "I refunded 4111 1111 1111 1111.",
+  );
+});
+
+test("text that nobody approved is refused, and each decision leaves a signed record", async ({
   page,
 }) => {
   // Canned OpenAI-compatible reply for the approved (allow) send.
-  await page.route("**/openrouter/**", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        choices: [{ message: { content: "Reviewed [NAME_1]'s statement." } }],
-      }),
-    });
-  });
+  await page.route("**/openrouter/**", (route) =>
+    reply(route, "Reviewed [NAME_1]'s statement."),
+  );
 
   await page.goto("/");
   await assertDemoIsMounted(page);
@@ -260,7 +318,10 @@ test("egress receipts + fail-closed refusal are demonstrable in the demo", async
 
   // 1) Fail-closed refusal: attempt to send a payload that was NEVER approved.
   await page.locator("#try-unapproved").click();
-  await expect(page.locator("#answer")).toContainText("Refused (fail-closed)");
+  await expect(page.locator("#status")).toHaveText(
+    "Refused, because nobody approved this text. Nothing was sent.",
+  );
+  await expect(page.locator("#answer")).toBeEmpty();
   // With receipts on, the refusal itself is sealed as a signed DENY receipt.
   const denyReceipt = page.locator("#receipts .receipt");
   await expect(denyReceipt).toHaveCount(1);

@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import * as published from "privacy-core-0.3.2";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MERCHANTS, NAMES } from "../src/detect/patterns.js";
+import * as library from "../src/index.js";
 import {
   approve,
   guardedProvider,
@@ -26,6 +28,7 @@ const readme = readFileSync(join(root, "README.md"), "utf8");
 const api = readFileSync(join(root, "docs/API.md"), "utf8");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
   description: string;
+  packageManager: string;
   version: string;
 };
 
@@ -61,6 +64,15 @@ const fenced = (body: string, lang: string): string => {
   return found?.[1] ?? "";
 };
 
+/**
+ * The name and the sentence on every page about this project: here, on npm, on GitHub
+ * and on both websites. They are the same letter for letter, so change them everywhere
+ * or nowhere.
+ */
+const NAME = "privacy-core";
+const SENTENCE =
+  "A TypeScript library that hides card numbers, email addresses and Social Security numbers before text goes to an AI, then puts them back in the answer.";
+
 const SECTION_ORDER = [
   "## Try it",
   "## What it finds",
@@ -82,22 +94,34 @@ const FINDS = [
   [/dates\s+like\s+`01\/14\/2026`/, "01/14/2026"],
 ] as const;
 
-/**
- * What the first screen warns about. When the library learns to hide one of these, this
- * goes red. Keep the warning until the version that hides it is on npm.
- */
-const STILL_SENT = [
-  "$1500",
-  "Account Number: 000123456789",
-  "+14155550132",
-] as const;
-
 /** What the library makes of a piece of text before it can be sent. */
 const sentAs = async (typed: string): Promise<string> =>
   (await redactForEgress(typed, new Vault())).redactedText;
 
+/** The same for the published 0.3.2, which people who install it have. */
+const sentBy032 = async (typed: string): Promise<string> =>
+  (await published.redactForEgress(typed, new published.Vault())).redactedText;
+
+/** One label and nothing else, apart from the words in front of it. */
+const ALL_HIDDEN = /^[A-Za-z: ]*\[[A-Z]+_1\]$/;
+
+/** What the first screen says that 0.3.2 sends. This code hides all of it. */
+const SENT_BY_032 = [
+  "Visa4111111111111111",
+  "$1500",
+  "+14155550132",
+  "Account Number: 000123456789",
+] as const;
+
+/** What the limits say is missed: one of each kind, in 0.3.2 and in this code. */
+const MISSED = [
+  "4111, 1111, 1111, 1111",
+  "123-45.6789",
+  "ada at example dot com",
+  "4155550132",
+] as const;
+
 const BANNED = [
-  /\bnorthstar\b/i,
   /\bseam\b/i,
   /\blego\b/i,
   /trust envelope/i,
@@ -119,17 +143,13 @@ const BANNED = [
 describe("README contract", () => {
   const lines = readme.split("\n");
 
-  it("opens with the package name, then one plain sentence equal to the package description", () => {
-    expect(lines[0]).toBe("# @gainratio/privacy-core");
-    const tagline = lines
+  it("opens with the name and the one sentence, which npm shows too", () => {
+    expect(lines[0]).toBe(`# ${NAME}`);
+    const first = lines
       .slice(1)
       .find((line) => line.trim() !== "" && !line.startsWith("[!["));
-    expect(tagline).toBe(pkg.description);
-    expect(pkg.description.length).toBeLessThanOrEqual(120);
-    expect(pkg.description).toMatch(/card numbers/);
-    expect(pkg.description).toMatch(/AI/);
-    // Passport and licence numbers are "ID numbers" too, and nothing finds them.
-    expect(pkg.description).not.toMatch(/ID numbers|\bnames?\b|\ball\b/i);
+    expect(first).toBe(SENTENCE);
+    expect(pkg.description).toBe(SENTENCE);
   });
 
   it("is short enough to read in a couple of minutes", () => {
@@ -155,20 +175,19 @@ describe("README contract", () => {
     expect(await sentAs(typed)).toBe(typed);
   });
 
-  it.each(STILL_SENT)(
-    "warns before anything else that %s is still sent",
+  it.each(SENT_BY_032)(
+    "warns before anything else that 0.3.2 sends %s",
     async (typed) => {
       const opening = readme.slice(0, at("## Try it"));
+      // With a date, so that it stays true when there is a newer one.
+      expect(opening).toMatch(
+        /Version\s+0\.3\.2,\s+the\s+newest\s+on\s+npm\s+on\s+1\s+January\s+2027,\s+also\s+sends/,
+      );
       expect(opening).toContain(`\`${typed}\``);
-      expect(opening).toMatch(new RegExp(`[Vv]ersion\\s+${pkg.version}\\s`));
-      expect(await sentAs(typed)).toBe(typed);
+      expect(await sentBy032(typed)).toBe(typed);
+      expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
     },
   );
-
-  it("is right that the same amount with a comma and cents is hidden", async () => {
-    expect(readme.slice(0, at("## Try it"))).toContain("`$1,500.00`");
-    expect(await sentAs("$1,500.00")).toBe("[AMOUNT_1]");
-  });
 
   it.each(FINDS)("finds %s, as it says", async (claim, typed) => {
     expect(section("## What it finds")).toMatch(claim);
@@ -177,8 +196,10 @@ describe("README contract", () => {
     expect(sent).not.toMatch(/\d{2}|maria/);
   });
 
-  it("says that account numbers, amounts and dates must be written exactly that way", () => {
-    expect(section("## What it finds")).toMatch(/exactly\s+that\s+way/);
+  it("says up to which version these must be written exactly that way", () => {
+    expect(section("## What it finds")).toMatch(
+      /Up\s+to\s+version\s+0\.3\.2,\s+[^.]*exactly\s+that\s+way/,
+    );
   });
 
   it("says what hiding amounts and dates costs", () => {
@@ -242,6 +263,21 @@ describe("README contract", () => {
     }
   });
 
+  it.each(MISSED)("owns up to sending %s", async (typed) => {
+    expect(section("## What it does not do")).toContain(`\`${typed}\``);
+    expect(await sentBy032(typed)).toBe(typed);
+    expect(await sentAs(typed)).toBe(typed);
+  });
+
+  it("owns up to sending the expiry date and the security code", async () => {
+    expect(section("## What it does not do")).toMatch(
+      /expiry\s+date\s+and\s+security\s+code\s+next\s+to\s+a\s+card\s+are\s+sent/,
+    );
+    expect(await sentAs("Visa 4242 4242 4242 4242, 12/27, CVV 123")).toBe(
+      "Visa [CARD_1], 12/27, CVV 123",
+    );
+  });
+
   it("owns up to the few names and shops that are built in for the demo", () => {
     expect(section("## What it finds")).toMatch(
       /a\s+few\s+names\s+and\s+shops\s+built\s+in/,
@@ -288,72 +324,115 @@ describe("README contract", () => {
   });
 });
 
-describe("the README example is real", () => {
-  const tryIt = section("## Try it");
-  const example = join(root, "examples/try.mjs");
+describe.each([
+  ["README.md", "examples/try.mjs"],
+  ["docs/QUICKSTART.md", "examples/chat.mjs"],
+])("the example in %s is real", (page, file) => {
+  const shown = readFileSync(join(root, page), "utf8");
+  const example = join(root, file);
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("quotes examples/try.mjs exactly", () => {
-    expect(fenced(tryIt, "js")).toBe(readFileSync(example, "utf8"));
+  it(`quotes ${file} exactly`, () => {
+    expect(fenced(shown, "js")).toBe(readFileSync(example, "utf8"));
   });
 
-  it("pastes exactly what examples/try.mjs prints", async () => {
+  it(`pastes exactly what ${file} prints`, async () => {
     const printed: string[] = [];
     vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
       printed.push(args.join(" "));
     });
     await import(/* @vite-ignore */ pathToFileURL(example).href);
-    expect(fenced(tryIt, "text")).toBe(`${printed.join("\n")}\n`);
+    expect(fenced(shown, "text")).toBe(`${printed.join("\n")}\n`);
   });
 });
 
+/** Node 25 and newer come without corepack, so `corepack enable` is no way to get pnpm. */
+describe.each(["docs/QUICKSTART.md", "docs/GETTING_STARTED.md", "docs/CI.md"])(
+  "%s",
+  (path) => {
+    it("installs the pnpm version that package.json names, without corepack", () => {
+      const page = readFileSync(join(root, path), "utf8");
+      expect(page).toContain(`npm install -g ${pkg.packageManager}`);
+      expect(page).not.toContain("corepack enable");
+    });
+  },
+);
+
 describe("docs/DETECTION.md", () => {
   const page = readFileSync(join(root, "docs/DETECTION.md"), "utf8");
+  /** What the page puts in front of everything 0.3.2 doesn't do. */
+  const NEXT_VERSION = "From the next version:";
 
-  /** The examples in one column of the table, each in backticks. */
-  const column = (index: number): string[] =>
-    page
+  /** The examples in one column of the table, each in backticks, split by version. */
+  const column = (index: number): { now: string[]; next: string[] } => {
+    const examples = (cells: readonly string[]) =>
+      cells.flatMap((cell) =>
+        [...cell.matchAll(/`([^`]+)`/g)].map(([, example]) => example ?? ""),
+      );
+    const cells = page
       .split("\n")
       .filter((line) => line.startsWith("| ") && line.includes("`"))
-      .flatMap((row) => [
-        ...(row.split("|")[index] ?? "").matchAll(/`([^`]+)`/g),
-      ])
-      .map(([, example]) => example ?? "");
+      .map((row) => (row.split("|")[index] ?? "").split(NEXT_VERSION));
+    return {
+      now: examples(cells.map(([now]) => now ?? "")),
+      next: examples(cells.map(([, next]) => next ?? "")),
+    };
+  };
+  const hidden = column(2);
+  const sent = column(3);
 
-  /** The ones only partly hidden, written as "`this` goes out as `that`". */
-  const partly = [
-    ...page.matchAll(/`([^`]+)`\s+goes\s+out\s+as\s+`([^`]+)`/g),
-  ].map(([, typed, sent]) => [typed ?? "", sent ?? ""] as const);
+  /** The pairs written as "`this` goes out as `that`", or with other words in between. */
+  const pairs = (words: string) =>
+    [
+      ...page.matchAll(
+        new RegExp(`\`([^\`]+)\`\\s+${words}\\s+\`([^\`]+)\``, "g"),
+      ),
+    ].map(([, typed, result]) => [typed ?? "", result ?? ""] as const);
+  const goesOutAs = pairs("goes\\s+out\\s+as");
+  const became = pairs("became");
 
   it("has examples to check", () => {
-    expect(column(2).length).toBeGreaterThan(20);
-    expect(column(3).length).toBeGreaterThan(20);
-    expect(partly.length).toBeGreaterThan(2);
+    expect(hidden.now.length).toBeGreaterThan(20);
+    expect(hidden.next.length).toBeGreaterThan(30);
+    expect(sent.now.length).toBeGreaterThan(20);
+    expect(sent.next).toEqual([]);
+    expect(goesOutAs.length).toBeGreaterThan(5);
+    expect(became.length).toBeGreaterThan(2);
   });
 
-  it("warns about everything the README's first screen does", () => {
-    expect(column(3)).toEqual(expect.arrayContaining([...STILL_SENT]));
+  it("covers everything the README's first screen warns about", () => {
+    expect(hidden.next).toEqual(expect.arrayContaining([...SENT_BY_032]));
   });
 
-  it.each(column(2))("%s is hidden, as the table says", async (typed) => {
-    expect(await sentAs(typed)).toMatch(
-      /^(?:(?:Account|Routing) number: )?\[[A-Z]+_1\]$/,
-    );
+  it.each(hidden.now)("%s is hidden, by 0.3.2 too", async (typed) => {
+    expect(await sentBy032(typed)).toMatch(ALL_HIDDEN);
+    expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
   });
 
-  it.each(column(3))(
-    "%s is sent as it is, as the table says",
-    async (typed) => {
-      expect(await sentAs(typed)).toBe(typed);
+  it.each(hidden.next)("%s is hidden from the next version", async (typed) => {
+    expect(await sentBy032(typed)).not.toMatch(ALL_HIDDEN);
+    expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
+  });
+
+  it.each(sent.now)("%s is sent as it is, by 0.3.2 too", async (typed) => {
+    expect(await sentBy032(typed)).toBe(typed);
+    expect(await sentAs(typed)).toBe(typed);
+  });
+
+  it.each(goesOutAs)("%s goes out as %s", async (typed, result) => {
+    expect(await sentAs(typed)).toBe(result);
+  });
+
+  it.each(became)(
+    "%s became %s in 0.3.2 and is whole now",
+    async (typed, result) => {
+      expect(await sentBy032(typed)).toBe(result);
+      expect(await sentAs(typed)).toMatch(ALL_HIDDEN);
     },
   );
-
-  it.each(partly)("%s goes out as %s", async (typed, sent) => {
-    expect(await sentAs(typed)).toBe(sent);
-  });
 });
 
 describe("docs/API.md", () => {
@@ -363,6 +442,16 @@ describe("docs/API.md", () => {
 
   it("says which published version its examples were run against", () => {
     expect(api).toContain(`version ${pkg.version}`);
+  });
+
+  it("lists every error, and marks the one that 0.3.2 doesn't have", () => {
+    const errors = Object.keys(library).filter((name) => /Error$/.test(name));
+    for (const name of errors) expect(api).toContain(`\`${name}\``);
+    const unpublished = errors.filter((name) => !(name in published));
+    expect(unpublished).toEqual(["MissingBypassReasonError"]);
+    expect(api).toMatch(
+      /From\s+the\s+next\s+version:\s+`MissingBypassReasonError`/,
+    );
   });
 
   const ANSWER = "I refunded [CARD_1].";

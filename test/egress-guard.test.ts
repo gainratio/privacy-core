@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   approve,
+  MissingBypassReasonError,
   NoLLMProvider,
   type RedactedPayload,
   redactForEgress,
@@ -44,6 +45,19 @@ describe("Egress Guard", () => {
       }),
     );
   });
+
+  // docs/API.md: "You have to call it by name, give a reason, and pass it your log."
+  it.each(["", "   ", "\n\t"])(
+    "the escape hatch refuses an empty reason: %j",
+    (reason) => {
+      const auditSink = vi.fn();
+      expect(() =>
+        unsafeBypass("raw bank statement", reason, auditSink),
+      ).toThrow(MissingBypassReasonError);
+      // Nothing happened, so there is nothing to log.
+      expect(auditSink).not.toHaveBeenCalled();
+    },
+  );
 
   it("COMPILE-TIME PROOF: a raw string is not assignable where RedactedPayload is required", () => {
     const provider = new NoLLMProvider();

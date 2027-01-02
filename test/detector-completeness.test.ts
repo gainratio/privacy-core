@@ -7,6 +7,7 @@ import {
   redactForEgress,
   Vault,
 } from "../src/index.js";
+import { processorClock } from "./support/processor-clock.js";
 
 /**
  * The completeness contract, proved at the WIRE — not at the detector.
@@ -260,15 +261,15 @@ describe("the widened recognizers stay linear on hostile input", () => {
     // A long local-part run with no '@', then a long dotted domain-ish run that
     // can never satisfy the trailing alphanumeric requirement.
     const adversarial = `${"a.".repeat(400)}@${"b.".repeat(400)}!`;
-    const start = performance.now();
+    const elapsed = processorClock();
     detect(adversarial);
-    expect(performance.now() - start).toBeLessThan(50);
+    expect(elapsed()).toBeLessThan(50);
   });
 
   it("scans an adversarial near-phone in well under 50ms", () => {
     const adversarial = `${"555-".repeat(600)}x`;
-    const start = performance.now();
+    const elapsed = processorClock();
     detect(adversarial);
-    expect(performance.now() - start).toBeLessThan(50);
+    expect(elapsed()).toBeLessThan(50);
   });
 });

@@ -80,6 +80,9 @@ The first flagged value, 4242 4242 4242 4242, is the one to check.
 (Set OPENROUTER_API_KEY + VITE_USE_OPENROUTER=1 to call a real model via the dev proxy.)
 ```
 
+From the next version: the stand-in's answer is shorter. It says that it is a stand-in, and
+which labels it got.
+
 The name and the bakery went out as they are. The library doesn't know them, and only a
 person who reads the text can catch that. That is what step 2 is for. `redactForEgress`
 gives you text to check, and nothing can be sent until `approve` is called, even when
@@ -197,7 +200,11 @@ refused: UnapprovedPayloadError
 signature check: passed
 ```
 
-**Receipts stored by 0.2.x.** They have no `schema` field. avow ^0.5.3's
+**Store a receipt as it is.** If you keep your own data with it, such as a database
+id, put it around the receipt and not into it. avow 0.7.0 refuses a receipt with a
+field it doesn't know.
+
+**Receipts stored by 0.2.x.** They have no `schema` field. avow's
 `verifySignature` accepts them as they are, so you do not need privacy-core to
 verify them. Use `verifyEgressReceipt(receipt, publicKey)` when you also want to
 know which kind you have: it runs the full check and returns `{ legacy: true,
@@ -216,7 +223,8 @@ Receipts give you tamper-evidence after the fact, not a trustworthy host.
 ## Calling a real model
 
 `NoLLMProvider`, used in the examples here, only pretends to be an AI. To use a real
-one, put one of these in its place. The rest of your code stays the same.
+one, put one of these in its place. The rest of your code stays the same. For a chat, see
+how to [send the earlier messages along](QUICKSTART.md#send-earlier-chat-messages-along).
 
 ### Your own call
 
@@ -329,7 +337,7 @@ Everything `src/index.ts` exports, and nothing more:
 | `makeProvider` | fn | config-driven provider selector |
 | `ProviderConfig` | interface | host-supplied config (API key, model, endpoint, timeout and response budget) for `makeProvider` |
 | `SelectedProvider` | interface | the provider `makeProvider` picked, plus a label for the UI |
-| `NoLLMProvider` | class | offline echo provider |
+| `NoLLMProvider` | class | offline stand-in for the AI |
 | `OpenRouterConfig` | interface | config for `OpenRouterProvider` (API key, model, endpoint, timeout and response budget) |
 | `OpenRouterProvider` | class | OpenAI-compatible provider |
 | `DEFAULT_OPENROUTER_TIMEOUT_MS` | const | default OpenRouter deadline (30 seconds) |
@@ -352,7 +360,8 @@ Typed fail-closed errors are exported too, all extending the `PrivacyCoreError`
 base class: `ForgedPayloadError`, `InputTooLargeError`, `MalformedProviderResponseError`,
 `MissingApiKeyError`, `PlaceholderCollisionError`, `ProviderResponseTooLargeError`,
 `ProviderTimeoutError`, `ResidualValueError`, `UnapprovedPayloadError`,
-`UnresolvedPlaceholderError`, `VaultMismatchError`.
+`UnresolvedPlaceholderError`, `VaultMismatchError`. From the next version:
+`MissingBypassReasonError`.
 
 The brand factory (`mintPendingRedaction`) and the `SYNTHETIC_STATEMENT` fixture
 are intentionally **not** on the front door — a payload can be earned, not
@@ -369,7 +378,7 @@ The library reads no environment variables; your code passes every setting in.
 | `endpoint` | `OpenRouterConfig` / `ProviderConfig` | `https://openrouter.ai/api/v1/chat/completions` | any OpenAI-compatible chat/completions URL |
 | `timeoutMs` | `OpenRouterConfig` / `ProviderConfig` | `30000` | end-to-end request deadline |
 | `maxResponseBytes` | `OpenRouterConfig` / `ProviderConfig` | `1048576` (1 MiB) | largest reply accepted |
-| `allowOffline` | `ProviderConfig` | `false` | lets `makeProvider` fall back to the offline echo when no key is set |
+| `allowOffline` | `ProviderConfig` | `false` | lets `makeProvider` fall back to the offline stand-in when no key is set |
 | `MAX_REDACTION_INPUT_BYTES` | constant | 512 KiB | the most text it takes at once. Larger text is refused, so split it between paragraphs |
 
 The demo app reads `OPENROUTER_API_KEY` and `VITE_USE_OPENROUTER=1` from `examples/demo/.env`

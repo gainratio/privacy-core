@@ -10,9 +10,10 @@ import { DETECTOR_VERSION as PUBLIC_DETECTOR_VERSION } from "../src/index.js";
  * the overlap tie-break, so it is part of the ruleset), plus both dictionaries.
  *
  * A rule's scan mode and the NAME of its shorter-candidate function are
- * included when present. It deliberately does not hash the checksum function bodies — their source
+ * included when present. It deliberately does not hash function bodies — their source
  * text is formatter-sensitive — so a change *inside* `luhnValid`/`ibanValid`/
- * `ssnValid` must be caught by review, not by this guard. Adding, removing,
+ * `ssnValid`, in how `normalized` spells the text, or in how `detect` looks for other
+ * copies of a number must be caught by review, not by this guard. Adding, removing,
  * reordering, or re-gating a rule, editing a pattern, or editing a dictionary
  * all change the fingerprint.
  */
@@ -59,12 +60,19 @@ const RULESET_GOLDENS: Readonly<Record<string, string>> = {
   // mixed-separator card after a digit group is no longer hidden by a rejected
   // greedy candidate.
   "3": "sha256:a5d64af459e83b6bd20d6ac15d10dfc0e112285d24090f69f28ed200db3e5b6d",
+  // "4": the everyday spellings. Labels in any case and with or without "number", a
+  // colon or "is"; account, routing and tax numbers in groups; SSNs with more marks;
+  // phones with `+1` glued on, from abroad, or after a label; cards with more marks, over
+  // two lines, or stuck to a word; addresses with more marks, spelled out, or in a link;
+  // IBANs in small letters or with dashes; amounts without commas, in other currencies,
+  // with "K" or "million"; dates in seven more layouts.
+  "4": "sha256:0610b249e338f65e6d780f3eb75cc5c695f538aeb96ab941b5eb087673e85e81",
 };
 
 describe("detector version (which ruleset screened a sealed receipt)", () => {
-  it("is 2 for the 0.3.0 ruleset, on the module and the public barrel", () => {
-    expect(DETECTOR_VERSION).toBe("3");
-    expect(PUBLIC_DETECTOR_VERSION).toBe("3");
+  it("is 4 for the current ruleset, on the module and the public barrel", () => {
+    expect(DETECTOR_VERSION).toBe("4");
+    expect(PUBLIC_DETECTOR_VERSION).toBe("4");
   });
 
   it("is what an unpinned receipt payload carries", async () => {
@@ -73,7 +81,7 @@ describe("detector version (which ruleset screened a sealed receipt)", () => {
       redactedText: "Email [EMAIL_1] about SSN [SSN_1].",
       decision: "allow",
     });
-    expect(subject.detector_version).toBe("3");
+    expect(subject.detector_version).toBe("4");
   });
 
   it("is tied to the current ruleset: change a rule, bump the version", () => {

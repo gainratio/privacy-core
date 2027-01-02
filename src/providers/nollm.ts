@@ -5,34 +5,23 @@ import {
 } from "../egress.js";
 import type { RedactedResponse } from "../types.js";
 
+/** "Nothing private" would be false: the text may well have a name or an address in it. */
+const NOTHING =
+  "none. Names and street addresses aren't hidden, so check the text yourself";
+
 /**
- * Offline fallback provider — runs with NO API key. It does NOT touch the
- * network; it echoes a plausible analyst reply that references the same
- * placeholders, so the rehydrate step has something to restore. This is what
- * makes the demo runnable cold, with the full redact → send → rehydrate loop
- * intact.
+ * Stands in for the AI when there is no API key, so that the demo runs at once. It sends
+ * nothing. It answers with the labels it got, and only those, because `rehydrate` refuses
+ * a label the vault never made.
  */
 export class NoLLMProvider implements LlmProvider {
   async complete(payload: RedactedPayload): Promise<RedactedResponse> {
-    // Runtime guard: even the offline echo refuses a forged payload.
+    // Like every other provider, it takes approved text only.
     assertApproved(payload);
-    const tokens = [...payload.redactedText.matchAll(/\[[A-Z]+_\d+\]/g)].map(
-      (m) => m[0],
-    );
-    const list = tokens.length ? tokens.join(", ") : "no sensitive values";
-    const lines = [
-      "Summary (offline echo — no API key set):",
-      `I reviewed your statement. It referenced ${tokens.length} redacted value(s): ${list}.`,
-    ];
-    // Only ever echo placeholders that ACTUALLY came from this payload — the
-    // vault can resolve those. Inventing a token the vault never minted would
-    // (correctly) trip rehydrate's fail-closed guard.
-    if (tokens[0]) {
-      lines.push(`The first flagged value, ${tokens[0]}, is the one to check.`);
-    }
-    lines.push(
-      "(Set OPENROUTER_API_KEY + VITE_USE_OPENROUTER=1 to call a real model via the dev proxy.)",
-    );
-    return { redactedText: lines.join("\n") };
+    const labels = new Set(payload.redactedText.match(/\[[A-Z]+_\d+\]/g));
+    const hidden = labels.size > 0 ? [...labels].join(", ") : NOTHING;
+    return {
+      redactedText: `This is a stand-in, not a real AI.\nHidden in your text: ${hidden}.`,
+    };
   }
 }

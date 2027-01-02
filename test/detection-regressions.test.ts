@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { IBAN_LENGTHS } from "../src/detect/checksums.js";
 import { RULES } from "../src/detect/patterns.js";
 import {
   detect,
@@ -9,6 +10,7 @@ import {
   rehydrate,
   Vault,
 } from "../src/index.js";
+import { processorClock } from "./support/processor-clock.js";
 
 /**
  * Regressions found by the 0.3.0 security review, which ran the v0.2.2 and the
@@ -29,18 +31,32 @@ function leakedChars(text: string, value: string): string {
   return leaked;
 }
 
+/** `line(1)`, `line(2)` and so on, as many as fit into the 512 KiB that are accepted. */
+function full(line: (number: number) => string): string {
+  const lines: string[] = [];
+  let bytes = 0;
+  for (let i = 1; ; i++) {
+    bytes += Buffer.byteLength(line(i));
+    if (bytes > 512 * 1024) return lines.join("");
+    lines.push(line(i));
+  }
+}
+
+/** One full text for each piece: that piece, again and again. */
+const repeated = (pieces: readonly string[]) =>
+  Object.fromEntries(pieces.map((piece) => [piece, full(() => piece)]));
+
 /**
- * Best-of-three `detect()` milliseconds per repeated `unit` at `size`
- * characters, measured in a child Node process with no coverage
- * instrumentation (see test/support/detect-timing.mjs).
+ * Best-of-three processor milliseconds for a whole redaction of each text, by name,
+ * measured in a child Node process with no coverage instrumentation (see
+ * test/support/redact-timing.mjs).
  */
-function timeDetectUninstrumented(
-  size: number,
-  units: readonly string[],
+function timeRedactUninstrumented(
+  texts: Readonly<Record<string, string>>,
   ceilingMs: number,
 ): Record<string, number> {
   const script = fileURLToPath(
-    new URL("./support/detect-timing.mjs", import.meta.url),
+    new URL("./support/redact-timing.mjs", import.meta.url),
   );
   const env = { ...process.env };
   delete env.NODE_V8_COVERAGE;
@@ -51,14 +67,13 @@ function timeDetectUninstrumented(
       "--experimental-strip-types",
       "--disable-warning=ExperimentalWarning",
       script,
-      String(size),
-      JSON.stringify(units),
       String(ceilingMs),
     ],
-    { encoding: "utf8", env, timeout: 50_000 },
+    // A quadratic scan never finishes 512 KiB: this kills it. The limit that counts is in
+    // processor time, so this one leaves room for a busy machine.
+    { encoding: "utf8", env, input: JSON.stringify(texts), timeout: 110_000 },
   );
-  // A quadratic scan never finishes 512 KiB: the spawn timeout kills it.
-  expect(child.error?.message, "detect() timing child").toBeUndefined();
+  expect(child.error?.message, "redaction timing child").toBeUndefined();
   expect(child.status, child.stderr).toBe(0);
   return JSON.parse(child.stdout) as Record<string, number>;
 }
@@ -183,6 +198,12 @@ describe("a checksum-rejected match is retried shorter from the same start", () 
     ]);
   });
 
+  it("ends at the card's last digit, not in the gap behind it", () => {
+    expect(valuesOf("card 4111 - 1111 - 1111 - 1111 - 123", "CARD")).toEqual([
+      "4111 - 1111 - 1111 - 1111",
+    ]);
+  });
+
   it("finds an unspaced card followed by a short number", () => {
     expect(valuesOf("card 4111111111111111 43 due", "CARD")).toEqual([
       "4111111111111111",
@@ -260,6 +281,22 @@ describe("overlapping spans merge into their union instead of dropping", () => {
   });
 });
 
+describe("number signs in front of the @", () => {
+  it.each([
+    "ada_example.com#EXT#@contoso.onmicrosoft.com",
+    "ada_example.com#ext#@contoso.onmicrosoft.com", // as some logs write it
+  ])("belong to the address of a guest at Microsoft: %s", (address) => {
+    expect(valuesOf(`Guest: ${address}.`, "EMAIL")).toEqual([address]);
+  });
+
+  it("belong to no other address", () => {
+    // `4711#@jane.roe` was taken for the address, and `@example.com` was sent.
+    expect(valuesOf("Ticket 4711#@jane.roe@example.com", "EMAIL")).toEqual([
+      "jane.roe@example.com",
+    ]);
+  });
+});
+
 describe("a card preceded by another digit group is still found", () => {
   for (const text of [
     "(415) 555-0132 4111 1111 1111 1111",
@@ -276,10 +313,18 @@ describe("a card preceded by another digit group is still found", () => {
     });
   }
 
-  it("finds a mixed-separator card after a digit group", () => {
-    const text = "Order 7 4111 1111-1111 1111";
-    expect(leakedChars(text, "4111 1111-1111 1111")).toBe("");
-  });
+  it.each([
+    ["Order 7 ", "4111 1111-1111 1111"],
+    ["Order 7-", "4111 1111-1111 1111"],
+    ["Order 7 ", "41111111 11111111"],
+    ["Order 2026-", "41111111 11111111"],
+    ["Order 2026-", "100000000000009"], // 15 digits, as airline cards have
+  ])(
+    "finds a card in unusual groups after a digit group: %s%s",
+    (ref, card) => {
+      expect(leakedChars(ref + card, card)).toBe("");
+    },
+  );
 
   it("recognizes the card layouts people actually print", () => {
     for (const card of [
@@ -456,6 +501,17 @@ describe("an IBAN followed by more text is found for every country and separator
     });
   }
 
+  it("finds one from every country in small letters, with dashes", () => {
+    for (const [country, length] of Object.entries(IBAN_LENGTHS)) {
+      const iban = makeIban(
+        country,
+        "0123456789".repeat(3).slice(0, length - 4),
+      );
+      const typed = grouped(iban, "-").toLowerCase();
+      expect(valuesOf(`Pay ${typed}.`, "IBAN"), typed).toEqual([typed]);
+    }
+  });
+
   it("still finds the same IBANs standalone and compact", () => {
     for (const [, iban] of cases) {
       expect(valuesOf(`IBAN ${iban}.`, "IBAN"), iban).toEqual([iban]);
@@ -466,19 +522,26 @@ describe("an IBAN followed by more text is found for every country and separator
 describe("the shorter-candidate retry stays sound and linear", () => {
   const gated = RULES.filter((rule) => rule.accept !== undefined);
 
-  it("only runs on gated patterns bounded by \\b, whose whole match is the value", () => {
-    expect(gated.map((rule) => rule.type)).toEqual([
-      "IBAN",
-      "CARD",
-      "CARD",
-      "SSN",
-    ]);
-    for (const rule of gated) {
-      expect(rule.re.source.startsWith("\\b"), rule.type).toBe(true);
-      expect(rule.re.source.endsWith("\\b"), rule.type).toBe(true);
-      // The retry re-tests the whole match, so a gated rule must not carve
-      // its value out of a named `value` group the way the label rules do.
-      expect(rule.re.source.includes("(?<value>"), rule.type).toBe(false);
+  it("checks a whole value and nothing around it, in every gated rule", () => {
+    const values = [
+      ["IBAN", "GB82WEST12345698765432"],
+      ["IBAN", "gb82-west-1234-5698-7654-32"],
+      ["CARD", "4111111111111111"],
+      ["CARD", "4111 1111-1111 1111"],
+      ["CARD", "4111 1111-1111 1111"],
+      ["CARD", "4111 1111\n1111 1111"],
+      ["CARD", "4111, 1111, 1111, 1111"],
+      ["SSN", "123456789"],
+    ] as const;
+    expect(gated.map(({ type }) => type)).toEqual(values.map(([type]) => type));
+    for (const [i, { re }] of gated.entries()) {
+      const value = values[i]?.[1] ?? "";
+      const checked = (text: string) => {
+        const match = new RegExp(re.source, re.flags).exec(text);
+        return match?.groups?.value ?? match?.[0];
+      };
+      expect(checked(`Card: ${value}, `), re.source).toBe(value);
+      expect(checked(`Card: 9${value}9`), re.source).not.toBe(value);
     }
   });
 
@@ -508,7 +571,7 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     //   pre-fix per-group IBAN retry (`shorter: wordClosingPrefixes`) measures
     //   3.9-5.4x, so a 4x bound would sometimes miss it and 3x does not.
     //
-    // The timing runs in a plain Node child (test/support/detect-timing.mjs),
+    // The timing runs in a plain Node child (test/support/redact-timing.mjs),
     // outside Vitest's coverage instrumentation, which slows these tight
     // loops several-fold and unevenly; each figure is best-of-three.
     const reference = "4111 1111 1111 1111 12 ";
@@ -516,9 +579,8 @@ describe("the shorter-candidate retry stays sound and linear", () => {
     const card = [reference, "4111 ", "4111-", "3782 822463 "];
     const email = ["1234-", "a.", "a.b@c.", "x@y.z "];
     const ceilingMs = 1500;
-    const timings = timeDetectUninstrumented(
-      512 * 1024,
-      [...card, ...iban, ...email],
+    const timings = timeRedactUninstrumented(
+      repeated([...card, ...iban, ...email]),
       ceilingMs,
     );
     for (const [unit, ms] of Object.entries(timings)) {
@@ -528,7 +590,82 @@ describe("the shorter-candidate retry stays sound and linear", () => {
       const ratio = (timings[unit] ?? Number.NaN) / (timings[reference] ?? 0);
       expect(ratio, JSON.stringify(unit)).toBeLessThan(3);
     }
-  }, 60_000);
+  }, 120_000);
+
+  it("redacts 512 KiB of nearly matching text in bounded time, for every other rule", () => {
+    // Text that makes a rule start, and read on, as often as it can.
+    const ceilingMs = 1500;
+    const spaces = " ".repeat(2000);
+    const timings = timeRedactUninstrumented(
+      repeated([
+        // The card rule that takes any separators: a candidate at every digit.
+        "1 ",
+        "1-",
+        // Labels: a long run of marks after each, or a number that is too short.
+        `account${spaces}`,
+        "account : ",
+        "routing 1.2 ",
+        "tax id 123 45 ",
+        "phone (415 ",
+        "call me at ",
+        "(415) ",
+        "+44 20 7946 ",
+        "gb82 - ",
+        "a&b&c&d&",
+        "a%40",
+        "ada (at) b dot ",
+        "a 4111 1111\n",
+        "card: 4111, ",
+        "123 - 45 - ",
+        "2026-01-",
+        `jan${spaces}`,
+        `USD${spaces}`,
+        "$1,",
+        "$45 ", // 0.3.2 froze a browser for half a minute on this one
+        "1 482 ",
+        // Read twice, because a line break is written out or the digits aren't ASCII.
+        `\\n${"1-".repeat(5000)}`,
+        "\u0661 ",
+        // A known number, and then text that nearly repeats it at every word.
+        `Account number: 11111111111111112. ${"1 ".repeat(5000)}`,
+      ]),
+      ceilingMs,
+    );
+    for (const [unit, ms] of Object.entries(timings)) {
+      expect(ms, JSON.stringify(unit.slice(0, 40))).toBeLessThan(ceilingMs);
+    }
+  }, 120_000);
+
+  it("redacts 512 KiB of values that are all different in bounded time", () => {
+    // The last check used to search the whole output once per different value: 53,000
+    // amounts took over 5 s. Then it did that only for a value whose words also stand
+    // elsewhere. In a price list they do, and it was as slow as before.
+    const ceilingMs = 1500;
+    const inArabicDigits = (number: number) =>
+      String(number).replace(/\d/g, (d) => String.fromCharCode(0x660 + +d));
+    const day = (number: number) =>
+      new Date(number * 86_400_000).toISOString().slice(0, 10);
+    const price = (number: number) => (900 + (number % 1100) * 1.01).toFixed(2);
+    const timings = timeRedactUninstrumented(
+      {
+        amounts: full((i) => `$${i}.10 `),
+        addresses: full((i) => `u${i}@example.com `),
+        "account numbers": full((i) => `Account number: 1000000${i} `),
+        "Arabic digits next to a Cyrillic word": full(
+          (i) => `\u0440\u0443\u0431 $${inArabicDigits(i)} `,
+        ),
+        "daily prices": full(
+          (i) => `${day(i)},${price(i)},${price(i * 7)},${price(i * 13)}\n`,
+        ),
+        "numbers with and without a dollar sign": full((i) => `${i} $${i}\n`),
+        "addresses with the same name": full((i) => `a a@x${i}.com\n`),
+      },
+      ceilingMs,
+    );
+    for (const [name, ms] of Object.entries(timings)) {
+      expect(ms, name).toBeLessThan(ceilingMs);
+    }
+  }, 120_000);
 
   it("scans 64 KiB of rejected-then-retried candidates in well under 1.5s", () => {
     // Each unit forces a checksum rejection followed by a retry, or a gated
@@ -551,9 +688,9 @@ describe("the shorter-candidate retry stays sound and linear", () => {
       "415-555-0132x",
     ]) {
       const hostile = unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
-      const started = performance.now();
+      const elapsed = processorClock();
       detect(hostile);
-      expect(performance.now() - started, unit).toBeLessThan(1500);
+      expect(elapsed(), unit).toBeLessThan(1500);
     }
   });
 });

@@ -60,11 +60,15 @@ export type EgressSubject = {
  * - "2": 0.3.0 — Unicode-aware email; dashed and spaced SSNs (ungated, as the
  *   dashed form was in 0.2.x) plus unseparated SSNs gated on the SSA issuance
  *   rules; and the NANP phone set.
+ * - "3": never published — the loose card rule also tries every start.
+ * - "4": the everyday spellings of every kind of value (`$1500`, `+14155550132`,
+ *   `Account Number: …`), digits from any script, and every other copy of a number
+ *   that was found.
  *
  * `test/detector-version.test.ts` pins each version to a fingerprint of the
  * ruleset, so a rule change without a bump fails the gate.
  */
-export const DETECTOR_VERSION = "3";
+export const DETECTOR_VERSION = "4";
 
 /** What the caller knows at the egress decision point. */
 export interface EgressSubjectInput {

@@ -43,6 +43,7 @@ export {
   InputTooLargeError,
   MalformedProviderResponseError,
   MissingApiKeyError,
+  MissingBypassReasonError,
   PlaceholderCollisionError,
   PrivacyCoreError,
   ProviderResponseTooLargeError,

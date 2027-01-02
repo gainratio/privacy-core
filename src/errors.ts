@@ -72,16 +72,29 @@ export class MalformedProviderResponseError extends PrivacyCoreError {
 
 /**
  * Thrown by {@link makeProvider} when no API key is supplied AND the offline
- * echo was not explicitly enabled. The offline echo is a demo/test convenience,
+ * stand-in was not explicitly enabled. It is a demo/test convenience,
  * never a silent production fallback: a blank key must fail loudly rather than
  * quietly downgrade a real deployment to a no-op provider.
  */
 export class MissingApiKeyError extends PrivacyCoreError {
   constructor() {
     super(
-      "makeProvider received no usable API key and the offline echo was not " +
-        "enabled — pass a non-empty apiKey, or set allowOffline: true to opt " +
-        "into the offline echo provider (intended for demos and tests)",
+      "makeProvider received no usable API key and the offline stand-in was " +
+        "not enabled — pass a non-empty apiKey, or set allowOffline: true to " +
+        "opt into the stand-in (intended for demos and tests)",
+    );
+  }
+}
+
+/**
+ * Thrown by {@link unsafeBypass} when the reason is empty or blank. The reason is all
+ * the audit log has to explain why raw text was sent, so without one nothing is sent.
+ */
+export class MissingBypassReasonError extends PrivacyCoreError {
+  constructor() {
+    super(
+      "unsafeBypass received no reason. Say why raw text has to be sent: the " +
+        "reason goes into the audit log",
     );
   }
 }
@@ -129,10 +142,10 @@ export class UnresolvedPlaceholderError extends PrivacyCoreError {}
 
 /**
  * Thrown by {@link redactForEgress} when a value the detector recognised (and
- * wrote into the vault) still appears verbatim in the redacted output — e.g. a
- * second, unlabelled copy of an account number that the label-gated rule only
- * matched once. Emitting it would put a value the tool already knows is PII on
- * the wire, so redaction fails closed instead of leaking it. The reversibility
- * backstop is the human preview; this is the belt to that suspenders.
+ * wrote into the vault) still appears verbatim in the redacted output. The
+ * detector hides every copy of a value it found, so this is the net underneath,
+ * for a copy it passed over. Emitting it would put a value the tool already
+ * knows is PII on the wire, so redaction fails closed instead of leaking it. The
+ * reversibility backstop is the human preview; this is the belt to that suspenders.
  */
 export class ResidualValueError extends PrivacyCoreError {}

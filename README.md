@@ -1,6 +1,6 @@
-# @gainratio/privacy-core
+# privacy-core
 
-Hides card numbers, emails and Social Security numbers before text goes to an AI, then puts them back in the answer.
+A TypeScript library that hides card numbers, email addresses and Social Security numbers before text goes to an AI, then puts them back in the answer.
 
 [![CI](https://github.com/gainratio/privacy-core/actions/workflows/dagger.yml/badge.svg)](https://github.com/gainratio/privacy-core/actions/workflows/dagger.yml)
 [![npm](https://img.shields.io/npm/v/@gainratio/privacy-core)](https://www.npmjs.com/package/@gainratio/privacy-core)
@@ -10,18 +10,18 @@ Hides card numbers, emails and Social Security numbers before text goes to an AI
 
 Say your app has an "ask the AI about this" button. People paste in whatever they
 have: a bank statement, a bill, an email from a customer. It's full of card numbers,
-account numbers and email addresses, and the AI company gets all of it.
+account numbers and email addresses, and the AI company gets it all.
 
-This TypeScript library goes in your app, just before the call to the AI. It swaps
-card numbers, email addresses and [a few other things](#what-it-finds) for labels
-like `[CARD_1]`. You show the person the exact text, and send it only if they click
-yes. When the answer comes back, the library puts the real values back in. In a web
-page, the swapping happens in the person's browser.
+It goes in your app, just before the call to the AI. It swaps card numbers, email
+addresses and [a few other things](#what-it-finds) for labels like `[CARD_1]`. You show
+the person the exact text, and send it only if they click yes. When the answer comes
+back, it puts the real values back in. In a web page, the swapping happens in their own
+browser.
 
 **It doesn't catch everything, so someone has to read the text before it goes.** Names
-and street addresses still get sent. So do numbers written in a way it doesn't know.
-Version 0.3.2 hides `$1,500.00`, but it sends `$1500`, `+14155550132` (no spaces) and
-`Account Number: 000123456789` (capital N).
+and street addresses still get sent. So do card and other numbers written in a way it
+doesn't know. Version 0.3.2, the newest on npm on 1 January 2027, also sends
+`Visa4111111111111111`, `$1500`, `+14155550132` and `Account Number: 000123456789`.
 
 ## Try it
 
@@ -67,7 +67,7 @@ const answer = rehydrate(reply.redactedText, vault, payload.vaultRef);
 console.log("you see:   ", answer);
 ```
 
-Run `node try.mjs`. You should see:
+Run `node try.mjs`. It prints:
 
 ```text
 will send:  Maria Lopez asked: refund [AMOUNT_1] to card [CARD_1] and email [EMAIL_1].
@@ -79,29 +79,28 @@ you see:    Hi Maria, we sent $482.10 back to card 4242 4242 4242 4242.
 
 In your own app, show the person the first line, and call `approve` only when they
 click yes. The library refuses text that was never approved, unless your code calls
-`unsafeBypass`. It can't tell whether anyone really read it. Put
+`unsafeBypass`. It can't tell whether anyone read it. Put
 [your own call to the AI](docs/API.md#calling-a-real-model) in place of the stand-in.
 
 If the AI changes a label to `[CARD 1]`, the person sees that and not the number. If it
-makes up a `[CARD_9]`, you get an error. If it mixes up two real labels, the wrong
+makes up `[CARD_9]`, you get an error. If it mixes up two real labels, the wrong
 person's number is put back and nothing warns you.
 
-Here's the approval screen in our [demo](docs/QUICKSTART.md):
+The approval screen in our [demo](docs/QUICKSTART.md):
 
-![Each private value next to its label, the exact text that will be sent, and a button to approve it](docs/assets/review-step.png)
+![Each hidden value next to its label, the exact text that will be sent, and a button to approve it](docs/assets/review-step.png)
 
 ## What it finds
 
 It hides card numbers, email addresses, US phone and Social Security numbers, and
 international bank account numbers (IBANs). It also hides numbers after
 `Account number:` or `Routing number:`, amounts like `$1,482.10` and dates like
-`01/14/2026`, if they are written exactly that way.
+`01/14/2026`. Up to version 0.3.2, they have to be written exactly that way.
 
 Everything else is sent, apart from a few names and shops built in for the demo.
 [See the full list](docs/DETECTION.md).
 
-Those amounts and dates are always hidden, so the AI can't total a bill. It can still
-explain a charge or help write a reply.
+Those amounts and dates are always hidden, so the AI can't total a bill.
 
 ## When to use it
 
@@ -112,14 +111,15 @@ text.
 
 ## What it does not do
 
+- It misses a value written like `4111, 1111, 1111, 1111`, `123-45.6789`,
+  `ada at example dot com` or `4155550132`.
+- The expiry date and security code next to a card are sent.
 - It does not make text anonymous. Names stay, and the words around the labels can
-  still point to a person.
-- It only covers text you send through it. If another part of your app calls the AI
-  directly, nothing is hidden.
+  point to a person.
+- If other code in your app calls the AI directly, nothing is hidden.
 - It keeps the real values in memory only, until the page reloads.
-- A bad browser extension, or a hacked package in your app, can read the real values.
-- It can't control what the AI company does with the text.
-- It takes at most 512 KiB of text at once.
+- A bad browser extension or a hacked package can read the real values.
+- It takes at most 512 KiB of text.
 
 ## Learn more
 
@@ -131,4 +131,4 @@ text.
 - [What changed](CHANGELOG.md)
 - [Report a security problem](SECURITY.md)
 
-[MIT license](LICENSE). The patterns are adapted from Microsoft Presidio (also MIT).
+[MIT license](LICENSE). The patterns are adapted from Microsoft Presidio (MIT).

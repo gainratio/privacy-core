@@ -7,10 +7,10 @@ import {
 } from "../src/index.js";
 
 describe("makeProvider", () => {
-  it("returns the offline echo ONLY when it is explicitly enabled", () => {
+  it("returns the stand-in ONLY when it is explicitly enabled, and says so", () => {
     const { provider, label } = makeProvider({ allowOffline: true });
     expect(provider).toBeInstanceOf(NoLLMProvider);
-    expect(label).toContain("offline echo");
+    expect(label).toBe("a stand-in, not a real AI");
   });
 
   it("treats a blank/whitespace key as absent, still honouring the opt-in", () => {

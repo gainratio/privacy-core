@@ -44,7 +44,7 @@ describe("explicit approval (a capability is earned by review, never implied)", 
     );
     // The approved payload is accepted by a provider.
     const reply = await new NoLLMProvider().complete(payload);
-    expect(reply.redactedText).toContain("no sensitive values");
+    expect(reply.redactedText).toContain("Hidden in your text: none");
   });
 
   it("approve() rejects a hand-built pending object with a typed error", () => {
