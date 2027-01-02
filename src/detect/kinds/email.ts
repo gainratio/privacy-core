@@ -19,12 +19,12 @@ const EMAIL_DOMAIN = String.raw`\p{L}\p{M}\p{N}_-`;
  * Some marks may join two parts of the name (`sean.o'brien@…`, `r&d@…`, `ada#1@…`),
  * never open it, so a quoted address keeps its quotes. Not `/` and `=`: those stand
  * between an address and a path or a setting (`src/icon@2x.png`, `to=ada@…`). Microsoft
- * ends the name of a guest with `#EXT#`. Three joins at most: that bounds how often one
- * run is read again, and no run can take the character that ends it (`'`, `@`, `.`), so
- * the pattern is linear.
+ * ends the name of a guest with `#EXT#`; no other name ends with such a mark. Three joins
+ * at most: that bounds how often one run is read again, and no run can take the character
+ * that ends it (`'`, `@`, `.`), so the pattern is linear.
  */
 const EMAIL_RE = new RegExp(
-  String.raw`(?<![${EMAIL_NAME}])[${EMAIL_NAME}]+(?:['\u2019&#!$%*~^][${EMAIL_NAME}]+){0,3}#?@[${EMAIL_DOMAIN}]+\.[.${EMAIL_DOMAIN}]*[\p{L}\p{M}\p{N}_]`,
+  String.raw`(?<![${EMAIL_NAME}])[${EMAIL_NAME}]+(?:['\u2019&#!$%*~^][${EMAIL_NAME}]+){0,3}(?:#(?:EXT|ext)#)?@[${EMAIL_DOMAIN}]+\.[.${EMAIL_DOMAIN}]*[\p{L}\p{M}\p{N}_]`,
   "gu",
 );
 

@@ -280,6 +280,22 @@ describe("overlapping spans merge into their union instead of dropping", () => {
   });
 });
 
+describe("number signs in front of the @", () => {
+  it.each([
+    "ada_example.com#EXT#@contoso.onmicrosoft.com",
+    "ada_example.com#ext#@contoso.onmicrosoft.com", // as some logs write it
+  ])("belong to the address of a guest at Microsoft: %s", (address) => {
+    expect(valuesOf(`Guest: ${address}.`, "EMAIL")).toEqual([address]);
+  });
+
+  it("belong to no other address", () => {
+    // `4711#@jane.roe` was taken for the address, and `@example.com` was sent.
+    expect(valuesOf("Ticket 4711#@jane.roe@example.com", "EMAIL")).toEqual([
+      "jane.roe@example.com",
+    ]);
+  });
+});
+
 describe("a card preceded by another digit group is still found", () => {
   for (const text of [
     "(415) 555-0132 4111 1111 1111 1111",
