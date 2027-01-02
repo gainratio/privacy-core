@@ -125,6 +125,16 @@ const TWICE: readonly (readonly [string, string, string])[] = [
     "IBAN [IBAN_1], or [IBAN_2]",
   ],
   [
+    "an IBAN, the second time with words stuck to both ends",
+    "IBAN GB82 WEST 1234 5698 7654 32, or refGB82WEST12345698765432paid",
+    "IBAN [IBAN_1], or refGB[IBAN_2]paid",
+  ],
+  [
+    "an IBAN that ends with a letter, the second time with a word stuck to it",
+    "IBAN MT84 MALT 0110 0001 2345 MTLC AST0 01S, or xMT84MALT011000012345MTLCAST001Sx",
+    "IBAN [IBAN_1], or xMT[IBAN_2]Sx",
+  ],
+  [
     "the longest IBAN there can be, the second time in small letters",
     "IBAN XX96 0110 1012 3456 7890 1234 5678 9012 34, or xx96011010123456789012345678901234",
     "IBAN [IBAN_1], or [IBAN_2]",

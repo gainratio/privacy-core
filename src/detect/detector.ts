@@ -87,11 +87,13 @@ function spellings({ type, value }: Span): readonly string[] {
   if (type === "DATE") return [value];
   if (!NUMBERS.has(type)) return [];
   const number = value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  // The letters that touch an account may be part of it, or not: `X12345678`.
-  if (type === "ACCOUNT") return [number, number.replace(/[A-Z]/g, "")];
-  if (type !== "PHONE") return [number];
-  const national = number.replace(/^1(?=\d{10}$)/, "");
-  return [national, `1${national}`];
+  if (type === "PHONE") {
+    const national = number.replace(/^1(?=\d{10}$)/, "");
+    return [national, `1${national}`];
+  }
+  // The letters on its ends may be part of it, or of a word that touches it: `X12345678`,
+  // `refGB82WEST12345698765432`.
+  return [number, number.replace(/^[A-Z]+|[A-Z]+$/g, "")];
 }
 
 /** Looks a spelling up. */

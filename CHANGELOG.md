@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     numbers, and for a nine-digit tax ID after `SSN`, `ITIN` or `Tax ID`.
   - `$1500`, `$1482.10`, `$85K`, `€50`, `EUR 30 000`, `1,500 USD` and `1500 dollars`.
   - `1/14/2026`, `01/14/26`, `2026-01-14` and `January 14, 2026`.
-  - `+14155550132`, `(415) 5550132`, `+44 20 7946 0958`, and 7 to 15 digits after a label
+  - `+14155550132`, `(415) 5550132`, `+44 20 7946 0958`, and 7 to 30 digits after a label
     like `Phone:`.
   - Card numbers with dots, slashes or underscores, or stuck to a word, like
     `Visa4111111111111111`. After a word, also with wide gaps or over the end of a line.
