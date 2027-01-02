@@ -68,7 +68,7 @@ const fenced = (body: string, lang: string): string => {
  */
 const NAME = "privacy-core";
 const SENTENCE =
-  "A TypeScript library that hides card numbers, emails and Social Security numbers before text goes to an AI, then puts them back in the answer.";
+  "A TypeScript library that hides card numbers, email addresses and Social Security numbers before text goes to an AI, then puts them back in the answer.";
 
 const SECTION_ORDER = [
   "## Try it",

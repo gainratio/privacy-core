@@ -1,6 +1,6 @@
 # privacy-core
 
-A TypeScript library that hides card numbers, emails and Social Security numbers before text goes to an AI, then puts them back in the answer.
+A TypeScript library that hides card numbers, email addresses and Social Security numbers before text goes to an AI, then puts them back in the answer.
 
 [![CI](https://github.com/gainratio/privacy-core/actions/workflows/dagger.yml/badge.svg)](https://github.com/gainratio/privacy-core/actions/workflows/dagger.yml)
 [![npm](https://img.shields.io/npm/v/@gainratio/privacy-core)](https://www.npmjs.com/package/@gainratio/privacy-core)
@@ -10,7 +10,7 @@ A TypeScript library that hides card numbers, emails and Social Security numbers
 
 Say your app has an "ask the AI about this" button. People paste in whatever they
 have: a bank statement, a bill, an email from a customer. It's full of card numbers,
-account numbers and email addresses, and the AI company gets all of it.
+account numbers and email addresses, and the AI company gets it all.
 
 It goes in your app, just before the call to the AI. It swaps card numbers, email
 addresses and [a few other things](#what-it-finds) for labels like `[CARD_1]`. You show
