@@ -12,6 +12,8 @@ import type { EntityType } from "../../src/index.js";
 /** Cards that are spread out, as mail programs and people break them. */
 export const SPREAD_OUT: readonly string[] = [
   "Please refund «4111  1111  1111  1111» today.",
+  "Please refund «4111  1111  1111  1111»  12/27 today.",
+  "Please refund «4222  2222  2222  2» today.",
   "Please refund «4111\t1111\t1111\t1111» today.",
   "Please refund «4111 1111\n1111 1111» today.",
   "Please refund «4111\r\n1111 1111 1111» today.",
@@ -151,6 +153,9 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Card: «4111, 1111, 1111, 1111»",
       "My Visa is «4111, 1111, 1111, 1111».",
       "Card: «4111:1111:1111:1111»",
+      "Card: «4222, 2222, 2222, 2»",
+      "Card: «4064, 5576, 4676, 6436, 702»",
+      "Card: «4111, 1111, 1111, 1111», 123", // the code on its back
       "Card:\n«4111\n1111\n1111\n1111»",
       "Card number\n«4111 1111\n1111 1111»",
       ...SPREAD_OUT,

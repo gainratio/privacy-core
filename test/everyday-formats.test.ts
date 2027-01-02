@@ -204,7 +204,7 @@ describe("the count, before (0.3.2) and after", () => {
       ["ACCOUNT", 44, 1, 37],
       ["ROUTING", 16, 1, 16],
       ["SSN", 37, 6, 31],
-      ["CARD", 40, 9, 34],
+      ["CARD", 45, 9, 39],
       ["PHONE", 49, 5, 43],
       ["AMOUNT", 44, 2, 39],
       ["DATE", 31, 2, 23],
