@@ -5,8 +5,9 @@ const FULL_WIDTH_OFFSET = 0xfee0;
 /** A digit from any other script that takes one character, like `٤` and `४`. */
 const OTHER_DIGIT = /(?![0-9\u{10000}-\u{10ffff}])\p{Nd}/gu;
 
-/** A line break or tab as JSON and logs write it: a backslash and a letter. */
-const WRITTEN_OUT_BREAK = /\\[nrt]/g;
+/** A line break and a tab as JSON and logs write them: a backslash and a letter. */
+const WRITTEN_OUT_BREAK = /\\[nr]/g;
+const WRITTEN_OUT_TAB = /\\t/g;
 
 /** Unicode keeps the ten digits of a script together, in order. */
 function asciiDigit(digit: string): string {
@@ -30,5 +31,6 @@ export function normalized(text: string): string {
       String.fromCharCode(character.charCodeAt(0) - FULL_WIDTH_OFFSET),
     )
     .replace(OTHER_DIGIT, asciiDigit)
-    .replace(WRITTEN_OUT_BREAK, "\n\n");
+    .replace(WRITTEN_OUT_BREAK, "\n\n")
+    .replace(WRITTEN_OUT_TAB, "\t\t");
 }

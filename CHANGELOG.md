@@ -17,8 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `1/14/2026`, `01/14/26`, `2026-01-14` and `January 14, 2026`.
   - `+14155550132`, `(415) 5550132`, `+44 20 7946 0958`, and 7 to 15 digits after a label
     like `Phone:`.
-  - Card numbers with dots, slashes or wide gaps, or stuck to a word, like
-    `Visa4111111111111111`. `SSN123-45-6789`. IBANs in small letters or with dashes.
+  - Card numbers with dots, slashes or underscores, or stuck to a word, like
+    `Visa4111111111111111`. After a word, also with wide gaps or over the end of a line.
+    After a label like `Card:`, with any marks between the groups.
+  - `SSN123-45-6789`, `123/45/6789` and `123 - 45 - 6789`.
+  - `ada (at) example.com`, `ada[at]example[dot]com`, and `ada%40example.com` in a link.
+  - IBANs in small letters or with dashes.
   - Digits from any script, like `４１１１` and `٤١١١`, and every value right after a
     written-out `\n`, as JSON and logs have it.
 

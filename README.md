@@ -67,7 +67,7 @@ const answer = rehydrate(reply.redactedText, vault, payload.vaultRef);
 console.log("you see:   ", answer);
 ```
 
-Run `node try.mjs`. You should see:
+Run `node try.mjs`. It prints:
 
 ```text
 will send:  Maria Lopez asked: refund [AMOUNT_1] to card [CARD_1] and email [EMAIL_1].
@@ -86,7 +86,7 @@ If the AI changes a label to `[CARD 1]`, the person sees that and not the number
 makes up a `[CARD_9]`, you get an error. If it mixes up two real labels, the wrong
 person's number is put back and nothing warns you.
 
-Here's the approval screen in our [demo](docs/QUICKSTART.md):
+The approval screen in our [demo](docs/QUICKSTART.md):
 
 ![Each private value next to its label, the exact text that will be sent, and a button to approve it](docs/assets/review-step.png)
 
@@ -101,7 +101,7 @@ Everything else is sent, apart from a few names and shops built in for the demo.
 [See the full list](docs/DETECTION.md).
 
 Those amounts and dates are always hidden, so the AI can't total a bill. It can still
-explain a charge or help write a reply.
+explain a charge or write a reply.
 
 ## When to use it
 
@@ -112,14 +112,15 @@ text.
 
 ## What it does not do
 
+- It misses a value written like `4111, 1111, 1111, 1111`, `123-45.6789`,
+  `ada at example dot com` or `4155550132`.
 - It does not make text anonymous. Names stay, and the words around the labels can
-  still point to a person.
-- It only covers text you send through it. If another part of your app calls the AI
-  directly, nothing is hidden.
+  point to a person.
+- If other code in your app calls the AI directly, nothing is hidden.
 - It keeps the real values in memory only, until the page reloads.
-- A bad browser extension, or a hacked package in your app, can read the real values.
+- A bad browser extension or a hacked package can read the real values.
 - It can't control what the AI company does with the text.
-- It takes at most 512 KiB of text at once.
+- It takes at most 512 KiB of text.
 
 ## Learn more
 
@@ -131,4 +132,4 @@ text.
 - [What changed](CHANGELOG.md)
 - [Report a security problem](SECURITY.md)
 
-[MIT license](LICENSE). The patterns are adapted from Microsoft Presidio (also MIT).
+[MIT license](LICENSE). The patterns are adapted from Microsoft Presidio (MIT).

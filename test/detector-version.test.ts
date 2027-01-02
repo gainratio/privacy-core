@@ -61,11 +61,12 @@ const RULESET_GOLDENS: Readonly<Record<string, string>> = {
   // greedy candidate.
   "3": "sha256:a5d64af459e83b6bd20d6ac15d10dfc0e112285d24090f69f28ed200db3e5b6d",
   // "4": the everyday spellings. Labels in any case and with or without "number", a
-  // colon or "is"; account, routing and tax numbers in groups; phones with `+1` glued
-  // on, from abroad, or after a label; cards with dots, slashes or wide gaps, or stuck
-  // to a word; IBANs in small letters or with dashes; amounts without commas, in other
-  // currencies, with "K" or "million"; dates in seven more layouts.
-  "4": "sha256:e8f217f261e7fd2bd46f4d09f14001d287ca74405af52c3c76d4c32b7164e788",
+  // colon or "is"; account, routing and tax numbers in groups; SSNs with more marks;
+  // phones with `+1` glued on, from abroad, or after a label; cards with more marks, over
+  // two lines, or stuck to a word; addresses with more marks, spelled out, or in a link;
+  // IBANs in small letters or with dashes; amounts without commas, in other currencies,
+  // with "K" or "million"; dates in seven more layouts.
+  "4": "sha256:2895d9b14d7a987a3528af12ecb83d2ccf57859ab0e977648ec63d1221455afb",
 };
 
 describe("detector version (which ruleset screened a sealed receipt)", () => {

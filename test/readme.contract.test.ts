@@ -113,6 +113,14 @@ const SENT_BY_032 = [
   "Account Number: 000123456789",
 ] as const;
 
+/** What the limits say is missed: one of each kind, in 0.3.2 and in this code. */
+const MISSED = [
+  "4111, 1111, 1111, 1111",
+  "123-45.6789",
+  "ada at example dot com",
+  "4155550132",
+] as const;
+
 const BANNED = [
   /\bnorthstar\b/i,
   /\bseam\b/i,
@@ -251,6 +259,12 @@ describe("README contract", () => {
     ]) {
       expect(limits).toMatch(fact);
     }
+  });
+
+  it.each(MISSED)("owns up to sending %s", async (typed) => {
+    expect(section("## What it does not do")).toContain(`\`${typed}\``);
+    expect(await sentBy032(typed)).toBe(typed);
+    expect(await sentAs(typed)).toBe(typed);
   });
 
   it("owns up to the few names and shops that are built in for the demo", () => {

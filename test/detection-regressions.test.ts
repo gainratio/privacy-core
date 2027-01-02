@@ -474,29 +474,25 @@ describe("an IBAN followed by more text is found for every country and separator
 describe("the shorter-candidate retry stays sound and linear", () => {
   const gated = RULES.filter((rule) => rule.accept !== undefined);
 
-  it("only runs on gated patterns that match the value and nothing around it", () => {
-    const values = new Map<EntityType, string>([
+  it("checks a whole value and nothing around it, in every gated rule", () => {
+    const values = [
       ["IBAN", "GB82WEST12345698765432"],
+      ["IBAN", "gb82-west-1234-5698-7654-32"],
       ["CARD", "4111111111111111"],
+      ["CARD", "4111 1111-1111 1111"],
+      ["CARD", "4111 1111\n1111 1111"],
+      ["CARD", "4111, 1111, 1111, 1111"],
       ["SSN", "123456789"],
-    ]);
-    expect(gated.map((rule) => rule.type)).toEqual([
-      "IBAN",
-      "IBAN",
-      "CARD",
-      "CARD",
-      "SSN",
-    ]);
-    for (const { re, type } of gated) {
-      const value = values.get(type) ?? "";
-      const match = (text: string) =>
-        new RegExp(re.source, re.flags).exec(text);
-      // A shorter value is measured from where the match begins, so a gated rule may
-      // look at what stands around a value but never take it, and never carve its value
-      // out of a named group the way the label rules do.
-      expect(match(` ${value}, `)?.[0], re.source).toBe(value);
-      expect(match(value)?.groups?.value, re.source).toBeUndefined();
-      expect(match(`9${value}9`)?.[0], re.source).not.toBe(value);
+    ] as const;
+    expect(gated.map(({ type }) => type)).toEqual(values.map(([type]) => type));
+    for (const [i, { re }] of gated.entries()) {
+      const value = values[i]?.[1] ?? "";
+      const checked = (text: string) => {
+        const match = new RegExp(re.source, re.flags).exec(text);
+        return match?.groups?.value ?? match?.[0];
+      };
+      expect(checked(`Card: ${value}, `), re.source).toBe(value);
+      expect(checked(`Card: 9${value}9`), re.source).not.toBe(value);
     }
   });
 
@@ -569,10 +565,16 @@ describe("the shorter-candidate retry stays sound and linear", () => {
         "+44 20 7946 ",
         "gb82 - ",
         "a&b&c&d&",
+        "a%40",
+        "ada (at) b dot ",
+        "a 4111 1111\n",
+        "card: 4111, ",
+        "123 - 45 - ",
         "2026-01-",
         `jan${spaces}`,
         `USD${spaces}`,
         "$1,",
+        "$45 ", // 0.3.2 froze a browser for half a minute on this one
         "1 482 ",
         // Read twice, because a line break is written out or the digits aren't ASCII.
         `\\n${"1-".repeat(5000)}`,

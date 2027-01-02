@@ -9,6 +9,17 @@ import type { EntityType } from "../../src/index.js";
  * rules were first adapted from. The rest were written for this file.
  */
 
+/** Cards that are spread out, as mail programs and people break them. */
+export const SPREAD_OUT: readonly string[] = [
+  "Please refund «4111  1111  1111  1111» today.",
+  "Please refund «4111\t1111\t1111\t1111» today.",
+  "Please refund «4111 1111\n1111 1111» today.",
+  "Please refund «4111\r\n1111 1111 1111» today.",
+  "Please refund «4111-1111-1111-\n1111» today.",
+  "> Please refund «4111 1111 1111\n> 1111» today.",
+  "Please refund «3782 822463\n10005» today.",
+];
+
 /** Values the detector hides, by the label they get. */
 export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
   [
@@ -34,6 +45,9 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Acct: «000123456789»",
       "Acct # «000123456789»",
       "Acct. No.: «000123456789»",
+      "Acct. «4455667»",
+      "Account nr «4455667»",
+      "account=«4455667»",
       "A/C no. «000123456789»",
       "My checking account «000123456789» is overdrawn.",
       "**Account number:** «000123456789»",
@@ -81,6 +95,17 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "SSN: «123 456 789»",
       "SSN: «123 - 45 - 6789»",
       "SSN: «123-45.6789»",
+      "SSN: «123.45.6789»",
+      "SSN: «123/45/6789»",
+      "SSN: «123\u201345\u20136789»", // en dashes
+      "SSN: «123-45-\n6789»",
+      "It is «123 - 45 - 6789».",
+      "It is «123- 45- 6789».",
+      "It is «123 -45 -6789».",
+      "It is «123/45/6789».",
+      "It is «123_45_6789».",
+      "It is «123-45-\n6789».",
+      "It is «123-\n45-6789».",
       "ITIN: «912701234»",
       "TIN «912701234»",
       "Tax ID: «912701234»",
@@ -100,7 +125,9 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Card: «4111-1111-1111-1111»",
       "Card: «4111111111111111»",
       "Card: «41111111 11111111»",
+      "Card: «41 11 11 11 11 11 11 11»",
       "Amex: «3782 822463 10005»",
+      "Amex: «378282246310005»",
       "Visa«4111111111111111»",
       "card_«4111111111111111»",
       "Mastercard«5555 5555 5555 4444»",
@@ -111,7 +138,16 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Card: «4111 - 1111 - 1111 - 1111»",
       "Card: «4111\u20131111\u20131111\u20131111»", // en dashes
       "Card: «4111\u00a01111\u00a01111\u00a01111»", // no-break spaces
+      "Card: «4111_1111_1111_1111»",
+      "Card: «4111\u00b71111\u00b71111\u00b71111»", // middle dots
       "Amex: «3782.822463.10005»",
+      // In any groups after a label
+      "Card: «4111, 1111, 1111, 1111»",
+      "My Visa is «4111, 1111, 1111, 1111».",
+      "Card: «4111:1111:1111:1111»",
+      "Card:\n«4111\n1111\n1111\n1111»",
+      "Card number\n«4111 1111\n1111 1111»",
+      ...SPREAD_OUT,
       // Presidio
       "«4064 5576 4676 6436 702»",
       "«2223-0000-4840-0011»",
@@ -130,7 +166,6 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "Call «(415)  555-0132».",
       "Call «(415) 555 - 0132».",
       "Call «415-5550132».",
-      "Call «415 5550132».",
       "Call «415 - 555 - 0132».",
       "Call «415\u2011555\u20110132».", // no-break hyphens
       "Call «415\u00a0555\u00a00132».", // no-break spaces
@@ -140,6 +175,10 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
       "My cell is «4155550132».",
       "Fax: «415/555-0132»",
       "Tel: «555-0132»",
+      "Tel. «5550132»",
+      "Phone: «5550132»",
+      "Ph: «4155550132»",
+      "Mob. «4155550132»",
       "Tel: «020 7946 0958»",
       "Tel: «(020) 7946 0958»",
       "London: «+44 20 7946 0958»",
@@ -232,11 +271,23 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
     "EMAIL",
     [
       "Write to «ada@example.com».",
+      "Write to «ADA@EXAMPLE.COM».",
+      "Write to <«ada.l+shop@mail.example.co.uk»>.",
+      "mailto:«ada_l@example.com»",
       "Write to «josé.álvarez@example.com».",
       "Write to «sean.o'brien@example.com».",
       "Write to «sean.o\u2019brien@example.com».", // curly apostrophe
       "Write to «r&d@example.com».",
+      "Write to «ada#1@example.com».",
+      "Write to «mailhost!ada@example.org».",
+      "Write to «ada%example.com@example.org».",
+      "Guest: «ada_example.com#EXT#@contoso.onmicrosoft.com»", // as Microsoft writes them
+      "https://example.com/stop?to=«ada%40example.com»&id=7",
+      "https://example.com/stop?to=«ada%2Bshop%40example.com»",
       "Write to '«ada@example.com»'.",
+      "Write to «ada (at) example.com».",
+      "Write to «ada[at]example[dot]com».",
+      "Write to «ada {at} example dot co dot uk».",
       // Presidio
       "my email is «user@xn--80ak6aa92e.com» today",
     ],
@@ -259,48 +310,88 @@ export const HIDDEN: ReadonlyArray<readonly [EntityType, readonly string[]]> = [
   ],
 ];
 
-/** Private values the detector sends, and why. docs/DETECTION.md lists these. */
-export const MISSED: ReadonlyArray<readonly [string, string]> = [
-  ["«Maria Lopez» asked for a refund.", "names need a language model"],
-  ["Send it to «12 Main Street, Springfield».", "so do street addresses"],
-  ["Lunch was at «Corner Bakery».", "and most shops"],
-  ["It was «4155550132».", "without a label it could be an order number"],
-  ["It was «555-0132».", "the same, for a number with no area code"],
-  ["My UK number is «020 7946 0958»", "no + in front and no label (Presidio)"],
-  ["«000123456789» is my account.", "the label has to come first"],
-  ["Account number for Maria: «000123456789»", "words in between"],
-  ["Kontonummer: «000123456789»", "labels have to be in English"],
-  ["Account  Routing\n«000123456789»  «021000021»", "labels in a header row"],
-  ["Account number: «12345»", "could be a year or an amount"],
-  ["Account ending in «6789»", "the same, for the last four digits"],
-  ["Card: «4111 1111 1111 1112»", "a typo fails the check digit"],
-  ["Card: «4111 1111\n1111 1111»", "lists of numbers would look like cards"],
-  ["«4111\t1111\t1111\t1111»", "the same, for four cells of a table"],
-  ["«4111&nbsp;1111&nbsp;1111&nbsp;1111»", "web page code in between"],
-  ["https://example.com/?to=«ada%40example.com»", "the same, in a web address"],
+/** Private values the detector sends, by kind, and why. docs/DETECTION.md lists these. */
+export const MISSED: ReadonlyArray<
+  readonly [EntityType | "OTHER", string, string]
+> = [
+  ["CARD", "Card: «4111 1111 1111 1112»", "a typo fails the check digit"],
+  ["CARD", "Use «4111, 1111, 1111, 1111».", "lists of numbers look like this"],
+  ["CARD", "It was:\n«4111  1111  1111  1111»", "so do rows of a table"],
+  ["CARD", "Use «4111.1111 1111.1111».", "the gaps differ, and no label"],
+  ["CARD", "«4111&nbsp;1111&nbsp;1111&nbsp;1111»", "web page code in between"],
+  ["CARD", "«4111\u200b1111\u200b1111\u200b1111»", "invisible characters, too"],
+  ["SSN", "It is «912701234».", "without a label, only a number SSNs can have"],
+  ["SSN", "It is «123-456789».", "without a label, it could be a part number"],
+  ["SSN", "It is «123-45.6789».", "the gaps differ"],
+  ["SSN", "It is «123  45  6789».", "columns of a table look like this"],
+  ["SSN", "It is «123 45\n6789».", "so do two rows of one"],
+  ["SSN", "SSN ending in «6789»", "could be a year or an amount"],
   [
-    "Card: «4111\u200b1111\u200b1111\u200b1111»",
-    "invisible characters in between",
+    "EMAIL",
+    "Write to «ada at example dot com».",
+    "so is: look at the dot product",
   ],
-  ["SSN «123-45-\n6789»", "cut in two by a line break"],
-  ["CVV «123», expires «12/27»", "too short to tell apart"],
-  ["EIN «12-3456789»", "a company's number, not a person's"],
-  ["Passport «X1234567»", "no rule for passports or licences"],
-  ["Sort code «20-00-00»", "no rule for sort codes"],
-  ["I paid «1,482.10».", "no currency"],
-  ["I paid «1500$».", "shell prompts end like this: bash-5.3$"],
-  ["Change: «$-45.00»", "no rule for a minus after the sign"],
-  ["Change: «$ (1,482.10)»", "nor for the way spreadsheets show one"],
-  ["He still owes me «20 bucks».", "no rule for bucks, quid and the like"],
-  ["Born in «January 1990».", "not a full date"],
-  ["Her birthday is «January 14».", "not a full date"],
-  ["Posted «20260114».", "could be an order number"],
-  ["Posted «2026/01/14».", "often part of a web address"],
-  ["Posted «Jan-14-2026».", "links to headings on a page look like this"],
-  ["Born «03-07-85».", "no rule for this way of writing a date"],
-  ["Born «07.03.85».", "the same"],
-  ['{"posted": "«2026-01-14»T10:00:00Z"}', "a machine wrote it"],
-  ["Write to «ada (at) example.com».", "not written as an address"],
+  [
+    "EMAIL",
+    "Write to «ada @ example.com».",
+    "code often has a space before an @",
+  ],
+  ["EMAIL", 'Write to «"ada l"@example.com».', "no rule for a name in quotes"],
+  [
+    "EMAIL",
+    "Write to «ada/l@example.com».",
+    "file names look like this: src/icon@2x.png",
+  ],
+  ["EMAIL", "Write to «ada@localhost».", "it needs a dot"],
+  [
+    "PHONE",
+    "It was «4155550132».",
+    "without a label it could be an order number",
+  ],
+  ["PHONE", "It was «555-0132».", "the same, for a number with no area code"],
+  ["PHONE", "Call «415 5550132».", "two columns of a table look like this"],
+  ["PHONE", "Mobile: «5550132»", "could be a count of visitors"],
+  ["PHONE", "It was «415/555-0132».", "no label, and an odd mark in between"],
+  ["PHONE", "My UK number is «020 7946 0958»", "no + and no label (Presidio)"],
+  ["ACCOUNT", "«000123456789» is my account.", "the label has to come first"],
+  ["ACCOUNT", "Account number for Maria: «000123456789»", "words in between"],
+  [
+    "ACCOUNT",
+    "My account «1234 5678 9012» is closed.",
+    "a row of a table looks like this: Savings account 4500 3200",
+  ],
+  ["ACCOUNT", "Kontonummer: «000123456789»", "labels have to be in English"],
+  ["ACCOUNT", "Account number: «12345»", "could be a year or an amount"],
+  ["ACCOUNT", "Account ending in «6789»", "the same, for the last four digits"],
+  [
+    "ACCOUNT",
+    "Account  Routing\n«000123456789»  «021000021»",
+    "labels in a header row",
+  ],
+  ["AMOUNT", "I paid «1,482.10».", "no currency"],
+  ["AMOUNT", "I paid «1500$».", "shell prompts end like this: bash-5.3$"],
+  ["AMOUNT", "Change: «$-45.00»", "no rule for a minus after the sign"],
+  ["AMOUNT", "Change: «$ (1,482.10)»", "nor for the way spreadsheets show one"],
+  ["AMOUNT", "He still owes me «20 bucks».", "no rule for bucks and the like"],
+  ["DATE", "Born in «January 1990».", "not a full date"],
+  ["DATE", "Her birthday is «January 14».", "not a full date"],
+  ["DATE", "Posted «20260114».", "could be an order number"],
+  ["DATE", "Posted «2026/01/14».", "often part of a web address"],
+  [
+    "DATE",
+    "Posted «Jan-14-2026».",
+    "links to headings on a page look like this",
+  ],
+  ["DATE", "Born «03-07-85».", "no rule for this way of writing a date"],
+  ["DATE", "Born «07.03.85».", "the same"],
+  ["DATE", '{"posted": "«2026-01-14»T10:00:00Z"}', "a machine wrote it"],
+  ["OTHER", "«Maria Lopez» asked for a refund.", "names need a language model"],
+  ["OTHER", "Send it to «12 Main Street, Springfield».", "so do addresses"],
+  ["OTHER", "Lunch was at «Corner Bakery».", "and most shops"],
+  ["OTHER", "CVV «123», expires «12/27»", "too short to tell apart"],
+  ["OTHER", "EIN «12-3456789»", "a company's number, not a person's"],
+  ["OTHER", "Passport «X1234567»", "no rule for passports or licences"],
+  ["OTHER", "Sort code «20-00-00»", "no rule for sort codes"],
 ];
 
 /** Ordinary text that has to come back exactly as it was. */
@@ -330,6 +421,7 @@ export const LEFT_ALONE: readonly string[] = [
   "The phone costs 899 and weighs 187 grams.",
   "Phone 2 is charging and phone 3 is lost.",
   "Mobile has 1500000 users and desktop has 900000.",
+  "iPhone: 1500000, iPad: 900000",
   "Cell 12 is at 3.7 V and cell 13 is at 3.6 V.",
   "Call 12 was the longest, at 48 minutes.",
   "The text runs to 1482 lines.",
@@ -362,8 +454,10 @@ export const LEFT_ALONE: readonly string[] = [
   "git checkout 3b8a969eee2e2a4217abcd8a2f135185559ae337",
   "Fixed in commit a8125eba05beb33823657f095acc72191543b07f.", // has "acc" in it
   "Merge: 8994c752 6340628f",
+  "Fixed in 8f4222222222222d.", // the digits are a 13-digit test card
   "sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
   "id 123e4567-e89b-12d3-a456-426614174000",
+  "id 5c0e8a1f-3d27-4b6e-a752-6340628fabcd",
   "0x7fffffffe4c0: 48 89 e5 b8 00 00 00 00 5d c3",
   "chmod 0644 notes.txt && kill -9 48213",
   "bash-5.3$ grep -E '^v[0-9]{1,3}$' tags.txt",
@@ -382,6 +476,8 @@ export const LEFT_ALONE: readonly string[] = [
   "MAC 00:1A:2B:3C:4D:5E on port 5432",
   "curl http://localhost:5173/api/v1/items?page=2&limit=50",
   "https://example.com/blog/2026-01-14-spring-update",
+  "https://example.com/releases/tag/engine%400.3.0", // %40 is an @ here, too
+  "Let in everybody from .*@example.com.",
   "Text can be UTF-8/16/32.",
   "It runs on 8/16/32-bit chips.",
   "Pass an int8/16/32 here.",
@@ -398,6 +494,31 @@ export const LEFT_ALONE: readonly string[] = [
   "Postcode SE24 0AA in London, or zip 94103-1234.",
   "Split it 50/30/20, and film at 24/30/60 frames.",
   "Years:  2023  2024  2025  2026",
+  // Tables. These sixteen digits pass the card check.
+  "Sales:\n4500\n3200\n1200\n5400",
+  "Actual Budget\n4500 3200\n1200 5400",
+  "Sales:  4500  3200  1200  5400",
+  "Sales\t4500\t3200\t1200\t5400",
+  "Stock Price\n450 32\n1200 15",
+  "Runs Bytes\n450 3200000",
+  "Desktop Mobile\n4500 3200",
+  "Mobile 1500000, desktop 900000",
+  '{"desktop": 900000, "mobile": 1500000}',
+  "Phone 120 135 128",
+  "Phone 45.00 52.30",
+  "Savings account 4500 3200",
+  "A/C 4500 3200", // air conditioning
+  "Savings account 1250.25",
+  "Savings account: 1250.25",
+  "Savings account,1250.25",
+  "Social Security 310.50 3726.00",
+  "Stock by store:  450  32  1200",
+  "Epoch Loss Acc\n1 0.231 0.921\n2 0.198 0.934",
+  "Sample Temp pH\n1001 25 7\n1002 25 6",
+  "Copper Tin\n9500 32000\n9450 31800",
+  "Epoch 3 - loss: 0.231457 - acc: 0.921345",
+  "Top-1 acc: 92.134567",
+  "Look at the dot product of two vectors.",
   "The constant is 628.3185307 in these units.",
 ];
 
@@ -420,6 +541,6 @@ export const HIDDEN_ANYWAY: readonly string[] = [
   "The Amazon is 6,400 km long.",
   "Stock by store: 450 320 1200",
   "Sales: 4500 3200 1200 5400", // these sixteen digits pass the card check
-  "Sales:  4500  3200  1200  5400",
+  "Change Now Before\n+20 4500 3200",
   "echo $1 and $2",
 ];

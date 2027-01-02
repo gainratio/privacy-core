@@ -21,29 +21,25 @@ function dictSpans(
 }
 
 /**
- * A gated rule's match: all of it, or else the longest valid value it begins with.
+ * What a match hides: the `value` after a label, or all of it. A gated rule hides the
+ * longest valid value that begins there, if there is one.
  *
  * The regex engine only reports the longest match at a position, so a valid
  * card or IBAN followed by more digits/letters (`4111 1111 1111 1111 12/27`,
  * `GB82 WEST 1234 5698 7654 32 ABCD`) used to be matched too long, fail its
  * checksum, and leak whole.
  */
-function gatedSpan(
-  rule: Rule,
-  accept: (value: string) => boolean,
-  m: RegExpExecArray,
-): Span | undefined {
-  const length = accept(m[0]) ? m[0].length : rule.shorter?.(m[0]);
+function spanOf(rule: Rule, m: RegExpExecArray): Span | undefined {
+  const value = m.groups?.value ?? m[0];
+  const valid = rule.accept?.(value) ?? true;
+  const length = valid ? value.length : rule.shorter?.(value);
   if (length === undefined) return undefined;
-  return {
-    type: rule.type,
-    value: m[0].slice(0, length),
-    start: m.index,
-    end: m.index + length,
-  };
+  const start = m.index + m[0].length - value.length; // a value ends its match
+  const end = start + length;
+  return { type: rule.type, value: value.slice(0, length), start, end };
 }
 
-/** Where the next attempt of a gated rule begins after the match `m`. */
+/** Where the next attempt of a rule begins after the match `m`. */
 function nextStart(rule: Rule, m: RegExpExecArray, span?: Span): number {
   // "every-start": a real card preceded by another digit group (`#2 4111 …`,
   // a phone's last four) is otherwise hidden inside a longer, rejected
@@ -57,16 +53,8 @@ function regexSpans(text: string, rule: Rule): Span[] {
   const out: Span[] = [];
   // A private copy: the shared RULES regex is global, so its lastIndex is state.
   const re = new RegExp(rule.re.source, rule.re.flags);
-  const accept = rule.accept;
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
-    if (!accept) {
-      // A label-gated rule redacts its named `value` group; others the match.
-      const value = m.groups?.value ?? m[0];
-      const start = m.index + m[0].indexOf(value);
-      out.push({ type: rule.type, value, start, end: start + value.length });
-      continue;
-    }
-    const span = gatedSpan(rule, accept, m);
+    const span = spanOf(rule, m);
     if (span) out.push(span);
     // Overlaps between these spans are merged afterwards, so coverage only grows.
     re.lastIndex = nextStart(rule, m, span);

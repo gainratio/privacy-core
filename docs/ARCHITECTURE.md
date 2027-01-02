@@ -45,13 +45,15 @@ flowchart TD
    The text is read twice: as it is, and normalized, where digits from any script are
    0 to 9 and a written-out `\n` is a line break. Both readings have the same length, so a
    position in one is the same position in the other.
-   CARD and IBAN are two checksum-gated rules each. One takes the layouts people print
-   and type: for a card with any separator, for an IBAN in any case and only at the
-   country's ISO 13616 length. The other is the looser rule of v0.2.2, kept for every
-   other layout. They are tried at every start, so a card right after another number is
-   still found. When a validator rejects a greedy match (a card followed by `12/27`),
+   Every CARD and IBAN rule is gated by a checksum. One rule each takes the layouts people
+   print and type: for a card with any one separator, for an IBAN in any case and only at
+   the country's ISO 13616 length. One each is the looser rule of v0.2.2, kept for every
+   other layout. These four are tried at every start, so a card right after another number
+   is still found. When a validator rejects a greedy match (a card followed by `12/27`),
    the longest part of it that ends at a separator and passes the check is taken
-   instead. Once a number is found, every other copy of it is found too,
+   instead. Two more rules take a card with any marks after a label such as `Card:`, and one
+   with wide gaps, or over the end of a line, right after any other word.
+   Once a number is found, every other copy of it is found too,
    without its label and however it is spaced. Overlapping spans are MERGED into
    their union — the earlier span's type is kept and its value becomes the
    union's exact text — so an overlap can only widen what is redacted, never
@@ -160,7 +162,8 @@ See [SECURITY.md](../SECURITY.md) for reporting a vulnerability.
 | Nothing the published 0.3.2 redacts stops being redacted | [`test/v032-recall-floor.test.ts`](../test/v032-recall-floor.test.ts) (that package itself, installed from npm, on 40,000 lines of random text) |
 | A raw string cannot reach a provider | [`test/brand-compile-proof.test.ts`](../test/brand-compile-proof.test.ts) and `pnpm build` |
 | Hostile input stays fast: 512 KiB of text built to slow down any of the rules is redacted in under 1.5 s of processor time (at most 0.45 s measured, on a Mac with Node 24) | [`test/detection-regressions.test.ts`](../test/detection-regressions.test.ts), timed outside coverage instrumentation |
-| The everyday ways to write a value never reach the network, in a real browser | `pnpm test:e2e` pastes 193 made-up examples into the demo and compares the request with what may be sent |
+| The ways to write a value that the table calls hidden never reach the network, in a real browser | `pnpm test:e2e` pastes 238 made-up examples into the demo and compares the request with what may be sent |
+| Tables of ordinary numbers lose no more than with 0.3.2, with the exceptions the [detection page](DETECTION.md#hidden-by-mistake) names | [`test/ordinary-tables.test.ts`](../test/ordinary-tables.test.ts) (the same package, on 12,000 random tables) |
 | Every source line and branch is exercised | Vitest coverage thresholds pinned at 100% in `pnpm gate` |
 
 It does **not** prove: that anything outside the recognized table is caught (it is not); that

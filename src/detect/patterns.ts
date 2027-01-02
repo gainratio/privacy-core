@@ -1,9 +1,22 @@
 import type { EntityType } from "../types.js";
 import { IBAN_LENGTHS, ibanValid, luhnValid, ssnValid } from "./checksums.js";
 
+/** Every dash, and the minus sign, for use between `[` and `]`. */
+const DASHES = String.raw`\p{Pd}\u2212`;
 /** What people put between the groups of one number: a space, a dot or any dash. */
-const GAP = String.raw`[\p{Zs}.\p{Pd}\u2212]`;
-const GAP_OR_SLASH = String.raw`[\p{Zs}./\p{Pd}\u2212]`;
+const GAP = String.raw`[\p{Zs}.${DASHES}]`;
+const GAP_OR_SLASH = String.raw`[\p{Zs}./${DASHES}]`;
+/** Where a mail program broke a long line. In a reply the next one starts with `>`. */
+const LINE_BREAK = String.raw`[\r\n]{1,4}(?:>\p{Zs}?){0,2}`;
+
+const NUMBER_WORD = "numbers?|num|nr|nos?|id";
+/** What says that a number follows: `Account: 1234`, `Account no. 1234`, `Acct 1234`. */
+const NUMBER_FOLLOWS = String.raw`(?<=(?:[:#=]|${NUMBER_WORD}|is|ssn|itin|acct|tel)[^\p{L}\p{N}]*)`;
+const NO_MORE_GROUPS = String.raw`(?![./${DASHES}]?\d)`;
+/** `1250.25`, `0.921345`. `Account number: 123456.78` starts with a six-digit account. */
+const DECIMAL = String.raw`(?:0|[1-9]\d{0,4})\.\d+${NO_MORE_GROUPS}`;
+/** A number as tables have them: `4500`, `1500000`, `125025.50`. */
+const COUNT = String.raw`[1-9]\d{0,6}(?:\.\d+)?${NO_MORE_GROUPS}`;
 
 /**
  * A number that is private because of the word in front of it: `Account number:
@@ -12,17 +25,21 @@ const GAP_OR_SLASH = String.raw`[\p{Zs}./\p{Pd}\u2212]`;
  * Another word or the end of a sentence may not: that number belongs to something
  * else. Only the named `value` is hidden.
  *
- * Linear: a run of marks is read once, from the label before it, because a label is
- * made of letters and a mark never is.
+ * An account and a phone also cost money: `Savings account 4500 3200` is a row of a table.
+ * And `Acc`, `pH` and `Tin` can stand over a column. So a plain `COUNT` needs something
+ * that says a number follows. A `DECIMAL` is never that number.
+ *
+ * Linear: a run of marks is read twice at most, from the label before it and back from
+ * the digit behind it, because a label is made of letters and a mark never is.
  */
 function labelled(label: string, value: string): RegExp {
   // `Account number,000123456789` is a line of a CSV file, so a comma with no space
-  // after it counts as a mark. So does a written-out line break, `\n`, before its
-  // letter can pass for the first one of the value.
-  const mark = String.raw`(?:\\[nrt]|[^\p{L}\p{N}.,;!?]|,(?=\S))`;
-  const numberWord = String.raw`(?:[\s_.-]{0,2}(?:numbers?|num|nos?|id)\.?)?`;
+  // after it counts as a mark. A letter after a backslash is a written-out line break,
+  // `\n`, and not the first one of the value.
+  const mark = String.raw`(?:[^\p{L}\p{N}.,;!?]|,(?!\p{Zs}))`;
+  const numberWord = String.raw`(?:[\s_.-]{0,2}(?:${NUMBER_WORD})\.?)?`;
   return new RegExp(
-    String.raw`(?:${label})\.?${numberWord}${mark}*?(?:is${mark}+?)?(?<value>${value})`,
+    String.raw`(?:${label})\.?${numberWord}${mark}*?(?:is${mark}+?)?(?<!\\)(?!${DECIMAL})(?:(?!${COUNT})|(?=\d)${NUMBER_FOLLOWS})(?<value>${value})`,
     "giu",
   );
 }
@@ -43,7 +60,11 @@ const TAX_ID_LABEL = String.raw`ssn|itin|${OWN_WORD}tin|tax(?:payer)?[\s_-]?id(?
 const ACCOUNT_NUMBER = String.raw`[A-Z]{0,3}(?!\d{18})(?:\d{8,17}(?!\p{Pd}?\d)|\d(?:${GAP}?\d){5,23}(?!\d))[A-Z]{0,3}`;
 
 /** Nine digits, however they are grouped: an SSN, an ITIN or a routing number. */
-const NINE_DIGITS = String.raw`\d(?:${GAP}{0,3}\d){8}(?!\d)`;
+const NINE_DIGITS = String.raw`\d(?:[\s./_${DASHES}]{0,3}\d){8}(?!\d)`;
+
+/** What the name and the domain of an address are made of, for use between `[` and `]`. */
+const EMAIL_NAME = String.raw`\p{L}\p{M}\p{N}_.+-`;
+const EMAIL_DOMAIN = String.raw`\p{L}\p{M}\p{N}_-`;
 
 /**
  * Email, Unicode-aware. `\w` is ASCII-only in JavaScript, so the previous
@@ -57,20 +78,40 @@ const NINE_DIGITS = String.raw`\d(?:${GAP}{0,3}\d){8}(?!\d)`;
  * lookbehind stops a match starting mid-address, and the domain must END on an
  * alphanumeric so a sentence's trailing period is not swallowed.
  *
- * An apostrophe or `&` may join two parts of the name (`sean.o'brien@…`, `r&d@…`),
- * never open it, so a quoted address keeps its quotes. Three joins at most: that
- * bounds how often one run is read again, and no run can take the character that
- * ends it (`'`, `@`, `.`), so the pattern is linear.
+ * Some marks may join two parts of the name (`sean.o'brien@…`, `r&d@…`, `ada#1@…`),
+ * never open it, so a quoted address keeps its quotes. Not `/` and `=`: those stand
+ * between an address and a path or a setting (`src/icon@2x.png`, `to=ada@…`). Microsoft
+ * ends the name of a guest with `#EXT#`. Three joins at most: that bounds how often one
+ * run is read again, and no run can take the character that ends it (`'`, `@`, `.`), so
+ * the pattern is linear.
  */
-const EMAIL_RE =
-  /(?<![\p{L}\p{M}\p{N}_.+-])[\p{L}\p{M}\p{N}_.+-]+(?:['\u2019&][\p{L}\p{M}\p{N}_.+-]+){0,3}@[\p{L}\p{M}\p{N}_-]+\.[\p{L}\p{M}\p{N}_.-]*[\p{L}\p{M}\p{N}_]/gu;
+const EMAIL_RE = new RegExp(
+  String.raw`(?<![${EMAIL_NAME}])[${EMAIL_NAME}]+(?:['\u2019&#!$%*~^][${EMAIL_NAME}]+){0,3}#?@[${EMAIL_DOMAIN}]+\.[.${EMAIL_DOMAIN}]*[\p{L}\p{M}\p{N}_]`,
+  "gu",
+);
+
+/**
+ * An address with something else in place of the `@`.
+ *
+ * - `ada (at) example.com`, `ada[at]example[dot]com`, so that programs don't collect it.
+ *   The brackets are needed: "look at the dot product" is the same without them.
+ * - `ada%40example.com`, in a web address. `engine%400.3.0` there is a version.
+ */
+const inBrackets = (word: string) =>
+  String.raw`\p{Zs}?[(\[{<]\p{Zs}?${word}\p{Zs}?[)\]}>]\p{Zs}?`;
+const EMAIL_WITHOUT_AT_RE = new RegExp(
+  String.raw`(?<![%${EMAIL_NAME}])[%${EMAIL_NAME}]+(?:${inBrackets("at")}|%40(?!\d+\.\d))[${EMAIL_DOMAIN}]+(?:(?:\.|\p{Zs}dot\p{Zs}|${inBrackets("dot")})[${EMAIL_DOMAIN}]+)+`,
+  "giu",
+);
 
 /**
  * US SSN / ITIN written with separators: `123-45-6789`, `123 45 6789`, and the
- * same shape with any ONE consistent separator — a dot, any whitespace
- * (NBSP included), or any Unicode dash. The back-reference `\1` makes the second
- * separator repeat the first, so a mixed `123-45.6789` is not taken. A word may
- * touch it (`SSN123-45-6789`); another digit may not.
+ * same shape with any ONE consistent separator — a dot, a slash, an underscore, any
+ * whitespace (NBSP included), or any Unicode dash, which may have spaces around it. The
+ * back-reference `\1` makes the second separator repeat the first, so a mixed
+ * `123-45.6789` is not taken. A line may end after a dash, but not at a space: then it
+ * could be two rows of a table. A word may touch the number (`SSN123-45-6789`); another
+ * digit may not.
  *
  * Deliberately NOT gated on `ssnValid`. v0.2.2 redacted every dashed
  * `ddd-dd-dddd`, and the SSA issuance rules would drop real identifiers written
@@ -79,7 +120,10 @@ const EMAIL_RE =
  * separators is still an identifier far more often than it is anything else.
  * The separators are what make the shape specific enough on their own.
  */
-const SSN_SEPARATED_RE = /(?<!\d)\d{3}([\s.\p{Pd}\u2212])\d{2}\1\d{4}(?!\d)/gu;
+const SSN_SEPARATED_RE = new RegExp(
+  String.raw`(?<!\d)\d{3}(?:([\s./_]|\p{Zs}?[${DASHES}]\p{Zs}?)\d{2}\1|\p{Pd}\d{2}\p{Pd}${LINE_BREAK}|\p{Pd}${LINE_BREAK}\d{2}\p{Pd})\d{4}(?!\d)`,
+  "gu",
+);
 
 /**
  * US SSN written as a bare 9-digit run: `123456789`. Gated on `ssnValid` (SSA
@@ -101,9 +145,10 @@ const SSN_BARE_RE = /\b\d{9}\b/g;
  * - Two gaps: `415-555-0132`, `415 - 555 - 0132`, `1-415-555-0132`. Nothing else
  *   marks these, so the area and exchange codes must start `2-9` (the NANP rule),
  *   which stops dotted decimals, IPs and version strings from reading as phones.
- * - One gap: `415-5550132`. Not a dot, because `628.3185307` is a decimal. Not when
- *   more digits follow a dash, because `302-2345678-1234567` is an order. And not
- *   after a letter, because `8994c752 6340628f` is two commit hashes.
+ * - One dash: `415-5550132`. Not a dot, because `628.3185307` is a decimal, and not a
+ *   space, because `450 3200000` is two columns of a table. Not when more digits follow
+ *   another dash, because `302-2345678-1234567` is an order. And not after a letter,
+ *   because ids look like that: `a752-6340628fabcd`.
  *
  * A bare `4155550132` is indistinguishable from an order or reference number. It
  * takes a label: see `PHONE_LABEL`.
@@ -114,7 +159,7 @@ const PHONE_RE = new RegExp(
     String.raw`(?:(?<!\d)\+?1${GAP}?)?\(\d{3}\)(?:\s|${GAP}){0,3}\d{3}${GAP}{0,3}\d{4}(?!\d)`,
     String.raw`(?<!\d)\+1${GAP}{0,3}\d{3}${GAP}{0,3}\d{3}${GAP}{0,3}\d{4}(?!\d)`,
     String.raw`(?<!\d)(?:\+?1${PHONE_GAP})?[2-9]\d{2}${PHONE_GAP}[2-9]\d{2}${PHONE_GAP}\d{4}(?!\d)`,
-    String.raw`${OWN_WORD}[2-9]\d{2}[\p{Zs}\p{Pd}][2-9]\d{6}(?!\d|\p{Pd}\d)`,
+    String.raw`${OWN_WORD}[2-9]\d{2}\p{Pd}[2-9]\d{6}(?!\d|\p{Pd}\d)`,
   ].join("|"),
   "gu",
 );
@@ -129,8 +174,8 @@ const PHONE_ABROAD_RE = new RegExp(
   "gu",
 );
 
-/** "iPhone 15" is a product. */
-const PHONE_LABEL = String.raw`(?<!\bi)phone|${OWN_WORD}(?:tel|mobile|cell|fax)`;
+/** "iPhone 15" is a product, and `"mobile": 1500000` counts visitors. */
+const PHONE_LABEL = String.raw`(?<!i)phone|${OWN_WORD}(?:ph|tel|mob(?:ile)?(?!\W{1,4}\d{7}(?!\d))|cell|fax)`;
 const PHONE_NUMBER = String.raw`(?:\(\d{1,5}\)${GAP}{0,2})?(?:\d{7,15}(?!\p{Pd}?\d)|\d(?:${GAP_OR_SLASH}?\d){6,14}(?!\d))`;
 
 /** People also say "call 12" and "text 7", so after these a number needs its area code. */
@@ -145,18 +190,20 @@ const FULL_PHONE_NUMBER = String.raw`\d{10,15}(?!\d)`;
  *   (`4222 2222 2222 2`), or one trailing 1-3 digit group for 17-19;
  * - Amex/Diners 4-6-5 / 4-6-4: `3782 822463 10005`.
  *
- * Between groups there can be up to three spaces, dots, slashes or dashes, the same
- * every time (`\1`, `\2`). A word may touch the card (`Visa4111…`, `…1111exp12/27`),
- * but not one that already has a digit in it: that is a hash or a part number.
+ * Between groups there can be a space, or a dot, slash, underscore or dash with or
+ * without spaces around it, the same every time (`\1`, `\2`). A word may touch the card
+ * (`Visa4111…`, `…1111exp12/27`), but not one that already has a digit in it: that is a
+ * hash or a part number.
  *
  * The number has to start the way card numbers do: 3 to 6, or 22 to 27 for newer
  * Mastercards. That keeps rows of years out. `CARD_LOOSE_RE` still takes any start,
  * but only with single spaces or hyphens. Luhn gates every candidate, and every
  * quantifier is bounded, so the pattern is linear.
  */
-const CARD_GAP = `${GAP_OR_SLASH}{1,3}`;
+const CARD_START = "(?=[3-6]|2[2-7])";
+const CARD_GAP = String.raw`(?:\p{Zs}|\p{Zs}?[./_\u00b7${DASHES}]\p{Zs}?)`;
 const CARD_RE = new RegExp(
-  String.raw`(?=[3-6]|2[2-7])(?<!\d[A-Za-z_]*)(?:\d{13,19}|\d{4}(${CARD_GAP})\d{4}\1\d{4}\1(?:\d{4}(?:\1\d{1,3})?|\d{1,3})|\d{4}(${CARD_GAP})\d{6}\2\d{4,5})(?!\d)`,
+  String.raw`${CARD_START}(?<!\d[A-Za-z_]*)(?:\d{13,19}|\d{4}(${CARD_GAP})\d{4}\1\d{4}\1(?:\d{4}(?:\1\d{1,3})?|\d{1,3})|\d{4}(${CARD_GAP})\d{6}\2\d{4,5})(?!\d)`,
   "gu",
 );
 
@@ -173,6 +220,30 @@ const CARD_RE = new RegExp(
  * redacted.
  */
 const CARD_LOOSE_RE = /\b(?:\d[ -]?){12,18}\d\b/g;
+
+/** The groups on a card, `4111 1111 1111 1111` or `3782 822463 10005`, with any `gap`. */
+const cardGroups = (gap: string) =>
+  String.raw`\d{4}${gap}(?:\d{4}${gap}\d{4}${gap}\d{4}|\d{6}${gap}\d{4,5})(?!\d)`;
+
+/** After one of these it is a card, whatever stands between the groups. */
+const CARD_LABEL = String.raw`card|visa|amex|american\sexpress|maestro|discover|diners(?:\sclub)?`;
+const CARD_IN_ANY_GROUPS = cardGroups(String.raw`[^\p{L}\p{N}]{1,4}`);
+
+/**
+ * A card that is spread out: tabs or wide gaps between the groups, or the end of a line in
+ * one of them. Rows of a table look just like that, so a word has to stand right in front
+ * of it, or nothing at all.
+ */
+const AFTER_A_WORD = String.raw`(?<=(?:^|(?<!\\)\p{L})[^\p{L}\p{N}\s]{0,3}\p{Zs}?[^\p{L}\p{N}\s]{0,3})`;
+const CARD_SPREAD_OUT_RE = new RegExp(
+  `${CARD_START}${AFTER_A_WORD}${cardGroups(String.raw`[\s>${DASHES}]{1,6}`)}`,
+  "gu",
+);
+
+/** Numbers on three lines and more are a column of a table. */
+function onTwoLines(card: string): boolean {
+  return card.split(/[\r\n]+/).length <= 2 && luhnValid(card);
+}
 
 /** A Luhn sum counts every second digit, from the last one back, like this. */
 const doubled = (digit: number) => (digit > 4 ? digit * 2 - 9 : digit * 2);
@@ -287,13 +358,16 @@ const IBAN_ANY_STYLE_RE = new RegExp(
 /**
  * An amount of money: `$1,482.10`, `$1500`, `$.99`, `€85K`, `$1.5 million`, `$50-100`,
  * `USD 1,500`, and with the currency last, `1,500 USD`, `1500 dollars`, `50 €`. It is
- * read to its last digit, so no `.5 million` and no `-100` is left behind. Much of the
- * world puts a space between the thousands, `EUR 30 000`, and Switzerland an
- * apostrophe. A letter only counts as "thousand" or "million" when it touches the
- * number, so `$5 T-shirts` stays.
+ * read to its last digit, so no `.5 million` and no `-100` is left behind. A letter only
+ * counts as "thousand" or "million" when it touches the number, so `$5 T-shirts` stays.
+ *
+ * Much of the world puts a space between the thousands, `EUR 30 000`, and Switzerland an
+ * apostrophe. But `$45 320` is a price and the next column of a table, and so is
+ * `$45.50,3` in a CSV file.
  */
-const DIGIT_MARK = String.raw`[.,'\u2019\u066b\u066c]`;
-const NUMBER = String.raw`(?:\d{1,3}(?:\p{Zs}\d{3}){1,4}(?!\d)(?:${DIGIT_MARK}\d+)?|\.?\d+(?:${DIGIT_MARK}\d+)*)`;
+const COMMAS = String.raw`,'\u2019\u066b\u066c`;
+const SPACED_NUMBER = String.raw`\d{1,3}(?:\p{Zs}\d{3}){1,4}(?!\d)`;
+const NUMBER = String.raw`(?:${SPACED_NUMBER}[.${COMMAS}]\d+|(?<!\$\p{Zs}?)${SPACED_NUMBER}|\.?\d+(?:[${COMMAS}]\d+|\.\d{3}(?!\d))*(?:\.\d+)?)`;
 const MAGNITUDE = String.raw`(?:(?:\p{Zs}?(?:thousand|million|billion|trillion|mn|bn)|[kmbt])(?!\p{L}))?`;
 const TO_NUMBER = String.raw`(?:\p{Pd}${NUMBER})?${MAGNITUDE}`;
 const CURRENCY_CODE = "(?:USD|EUR|GBP)";
@@ -301,7 +375,7 @@ const AMOUNT_RE = new RegExp(
   [
     String.raw`(?:\p{Sc}|(?<!\p{L})${CURRENCY_CODE})\p{Zs}*${NUMBER}${TO_NUMBER}`,
     // In "3 €5 notes" the sign belongs to the 5.
-    String.raw`(?<!\d${DIGIT_MARK}?)${NUMBER}${TO_NUMBER}[\p{Zs}-]?(?:(?:${CURRENCY_CODE}|dollars?|euros?)(?!\p{L})|€(?!\d))`,
+    String.raw`(?<!\d[.${COMMAS}]?)${NUMBER}${TO_NUMBER}[\p{Zs}-]?(?:(?:${CURRENCY_CODE}|dollars?|euros?)(?!\p{L})|€(?!\d))`,
   ].join("|"),
   "giu",
 );
@@ -367,6 +441,7 @@ export interface Rule {
  */
 export const RULES: readonly Rule[] = [
   { type: "EMAIL", re: EMAIL_RE },
+  { type: "EMAIL", re: EMAIL_WITHOUT_AT_RE },
   {
     // Linear, ReDoS-safe recognizer. An IBAN is 2 letters + 2 check digits +
     // 11-30 BBAN characters (grouped in fours in print). Each remaining unit is
@@ -400,6 +475,12 @@ export const RULES: readonly Rule[] = [
     accept: luhnValid,
     scan: "every-start",
     shorter: shorterCard,
+  },
+  { type: "CARD", re: CARD_SPREAD_OUT_RE, accept: onTwoLines },
+  {
+    type: "CARD",
+    re: labelled(CARD_LABEL, CARD_IN_ANY_GROUPS),
+    accept: luhnValid,
   },
   { type: "DATE", re: DATE_RE },
   { type: "DATE", re: DATE_IN_WORDS_RE },

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { detect as detect032 } from "privacy-core-0.3.2";
 import { describe, expect, it } from "vitest";
 import {
@@ -12,6 +13,7 @@ import {
   HIDDEN_ANYWAY,
   LEFT_ALONE,
   MISSED,
+  SPREAD_OUT,
 } from "./support/everyday-formats.js";
 
 /**
@@ -72,6 +74,8 @@ describe.each(HIDDEN)("%s", (type, lines) => {
     ] as const;
     for (const [before, after] of beside) {
       for (const line of lines) {
+        // At the start of a line, it could be a row of a table.
+        if (before.startsWith("\\") && SPREAD_OUT.includes(line)) continue;
         const wrapped = line.replace(/«[^»]*»/g, `${before}$&${after}`);
         expect(await sent(typed(wrapped))).toBe(sendable(wrapped, type));
       }
@@ -163,41 +167,69 @@ function hides(find: (text: string) => Span[], line: string): boolean {
   return true;
 }
 
+describe("what the page says is still sent", () => {
+  it.each(MISSED)("%s: %s (%s)", (_, line) => {
+    expect(hides(detect, line)).toBe(false);
+  });
+});
+
 describe("the count, before (0.3.2) and after", () => {
-  const caught = (lines: readonly string[]) => [
-    lines.length,
-    lines.filter((line) => hides(detect032, line)).length,
-    lines.filter((line) => hides(detect, line)).length,
-  ];
+  const page = (file: string) =>
+    readFileSync(new URL(`../docs/${file}`, import.meta.url), "utf8").replace(
+      /\s+/g,
+      " ",
+    );
 
   it("of private values hidden whole", () => {
-    const missed = MISSED.map(([line]) => line);
-    expect([
-      ...HIDDEN.map(([type, lines]) => [type, ...caught(lines)]),
-      ["not found", ...caught(missed)],
-    ]).toEqual([
-      // kind, lines, before, after
-      ["ACCOUNT", 28, 1, 28],
-      ["ROUTING", 16, 1, 16],
-      ["SSN", 20, 4, 20],
-      ["CARD", 18, 7, 18],
-      ["PHONE", 32, 4, 32],
-      ["AMOUNT", 39, 2, 39],
-      ["DATE", 23, 2, 23],
-      ["EMAIL", 7, 4, 7],
-      ["IBAN", 10, 2, 10],
-      ["not found", 37, 0, 0],
+    const kinds = new Map<string, readonly string[]>([
+      ...HIDDEN,
+      ["OTHER", []],
     ]);
+    const counts = Array.from(kinds, ([kind, hidden]) => {
+      const missed = MISSED.flatMap(([type, line]) =>
+        type === kind ? [line] : [],
+      );
+      const lines = [...hidden, ...missed];
+      const caughtBy = (find: (text: string) => Span[]) =>
+        lines.filter((line) => hides(find, line)).length;
+      return [
+        kind,
+        lines.length,
+        caughtBy(detect032),
+        caughtBy(detect),
+      ] as const;
+    });
+    expect(counts).toEqual([
+      // kind, lines, before, after
+      ["ACCOUNT", 38, 1, 31],
+      ["ROUTING", 16, 1, 16],
+      ["SSN", 37, 6, 31],
+      ["CARD", 40, 9, 34],
+      ["PHONE", 41, 4, 35],
+      ["AMOUNT", 44, 2, 39],
+      ["DATE", 31, 2, 23],
+      ["EMAIL", 24, 7, 19],
+      ["IBAN", 10, 2, 10],
+      ["OTHER", 7, 0, 0],
+    ]);
+    const total = (column: 1 | 2 | 3) =>
+      counts.reduce((sum, row) => sum + row[column], 0);
+    expect(page("DETECTION.md")).toContain(
+      `has ${total(1)} made-up examples with a private value in them. Version 0.3.2 hides ${total(2)} of them and this code hides ${total(3)}.`,
+    );
+    expect(page("ARCHITECTURE.md")).toContain(
+      `pastes ${total(3)} made-up examples into the demo`,
+    );
   });
 
   it("of ordinary lines that lose something", () => {
     const ordinary = [...LEFT_ALONE, ...HIDDEN_ANYWAY];
     const wronglyHidden = (find: (text: string) => Span[]) =>
       ordinary.filter((line) => find(line).length > 0).length;
-    expect([
-      ordinary.length,
-      wronglyHidden(detect032),
-      wronglyHidden(detect),
-    ]).toEqual([104, 9, 16]);
+    const [before, after] = [wronglyHidden(detect032), wronglyHidden(detect)];
+    expect([ordinary.length, before, after]).toEqual([133, 9, 16]);
+    expect(page("DETECTION.md")).toContain(
+      `has ${ordinary.length} ordinary lines. Version 0.3.2 takes something out of ${before} and this code out of ${after}.`,
+    );
   });
 });

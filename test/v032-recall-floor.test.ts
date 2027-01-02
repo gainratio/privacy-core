@@ -1,6 +1,8 @@
 import { DETECTOR_VERSION, detect as detect032 } from "privacy-core-0.3.2";
 import { describe, expect, it } from "vitest";
 import { detect, type EntityType } from "../src/index.js";
+import { hiddenOnlyBy } from "./support/compare.js";
+import { seeded } from "./support/random.js";
 
 /**
  * RECALL FLOOR: nothing the published 0.3.2 hides may leak from a later release.
@@ -33,15 +35,6 @@ const LINES = 40_000;
 const TIMEOUT_MS = 60_000;
 const MOST_PIECES = 14;
 
-/** A seeded 32-bit generator, so a failure is the same on every machine. */
-function seeded(seed: number): (below: number) => number {
-  let state = seed;
-  return (below) => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return Math.floor((state / 2 ** 32) * below);
-  };
-}
-
 const below = seeded(0x0320);
 const LINES_OF_SOUP = Array.from({ length: LINES }, () =>
   Array.from(
@@ -50,27 +43,16 @@ const LINES_OF_SOUP = Array.from({ length: LINES }, () =>
   ).join(""),
 );
 
-/** What 0.3.2 hid in `text` that the current detector leaves readable. */
-function lost(text: string): string[] {
-  const spans = detect(text);
-  const readable = (at: number) =>
-    /[\p{L}\p{N}]/u.test(text.charAt(at)) &&
-    !spans.some((span) => span.start <= at && at < span.end);
-  return detect032(text)
-    .filter(({ start, value }) =>
-      Array.from(value, (_, i) => start + i).some(readable),
-    )
-    .map(({ type, value }) => `${type} ${value} in ${JSON.stringify(text)}`);
-}
-
 describe("0.3.2 recall floor", { timeout: TIMEOUT_MS }, () => {
   it("is measured against the published 0.3.2 and not this checkout", () => {
     expect(DETECTOR_VERSION).toBe("2");
   });
 
   it("still hides every letter and digit 0.3.2 hid", () => {
-    const found = LINES_OF_SOUP.flatMap(lost);
-    expect(found.slice(0, 10), `${found.length} values lost`).toEqual([]);
+    const lost = LINES_OF_SOUP.flatMap((text) =>
+      hiddenOnlyBy(text, detect032(text), detect(text)),
+    );
+    expect(lost.slice(0, 10), `${lost.length} values lost`).toEqual([]);
   });
 
   it("feeds 0.3.2 plenty of every kind of value it knows", () => {
