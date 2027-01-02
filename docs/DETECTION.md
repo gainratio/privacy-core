@@ -102,24 +102,25 @@ tables and order numbers.
   `4111 111111111111`, version 0.3.2 can miss it there. From the next version: it is found
   there too. After a dash its first group needs four digits, because else it could be the end
   of an order number. The usual groups can also have dots, slashes, underscores or dashes
-  between them, the same one every time, and a word can touch the number. After a label such
-  as `Card:` or `Visa:`, anything but a letter or a digit can stand between the groups.
-  Without one, commas don't work, because lists of numbers have them. Wide gaps, tabs and the
-  end of a line work right after any other word, but not at the start of a line: that could
-  be a row of a table.
+  between them, the same one every time, and a word can touch the number. After a label with a
+  colon, such as `Card:` or `Visa:`, anything but a letter or a digit can stand between the
+  groups. Without one, commas don't work, because lists of numbers have them. Wide gaps, tabs
+  and one line end work right after any other word, but not at the start of a line: that
+  could be a row of a table.
 - **Email addresses** can use letters from any alphabet. The part after the `@` needs a
   dot. From the next version: the name can have an apostrophe in it, or a mark such as `&`
-  or `#`. Not `/` or `=`, because file names and settings look like that. `(at)` and
-  `[dot]` need their brackets. `%40` is how an `@` is written in a web address.
+  or `#`. Not `/` or `=`, because file names and settings look like that. An "at" needs its
+  brackets, like `(at)` or `[at]`. Behind one, "dot" works without them too. `%40` is how an
+  `@` is written in a web address.
 - **Social Security numbers** can have any digits when they are written with separators, so
   tax ID numbers (ITINs) are hidden too. The separator can be a hyphen, a dash, a dot or a
-  space, but the same one both times. Two spaces, or a line end instead of a space, could be
-  the gap in a table, so such a number is sent. Without separators, a number is hidden only
-  if it could be a real one: it doesn't start with 000, 666 or 9, and the other two parts are
-  not all zeros. A nine-digit number that is something else is hidden too if it fits. From
-  the next version: a slash or an underscore works too, the marks can have spaces around
-  them, and a line can end after a dash. After a label such as `SSN`, `ITIN`, `Tax ID` or
-  `Social Security number`, any nine digits are hidden, in any groups.
+  space, but the same one both times. Two spaces, or a line end instead of one of the spaces,
+  could be the gap in a table, so such a number is sent. Without separators, a number is
+  hidden only if it could be a real one: it doesn't start with 000, 666 or 9, and the other
+  two parts are not all zeros. A nine-digit number that is something else is hidden too if it
+  fits. From the next version: a slash or an underscore works too, the marks can have spaces
+  around them, and in `123-45-6789` a line can end after a dash. After a label such as `SSN`,
+  `ITIN`, `Tax ID` or `Social Security number`, any nine digits are hidden, in any groups.
 - **Phone numbers** have ten digits, with a space, dot or hyphen between the groups. After
   a bracket it can be left out. `+1` in front is fine. Without brackets, the area code and
   the three digits after it can't start with 0 or 1. Canada and other countries that share
@@ -139,9 +140,9 @@ tables and order numbers.
   routing number has 9, with no gaps. A shorter account number could be a year or an
   amount, so it is sent. From the next version: the label can be `Account`, `Acct`, `A/C`,
   `Routing` or `ABA`, in capitals or not, with or without "number", "no." or a colon. The
-  number can be in groups, and up to three letters can touch it. Labels have to be in
-  English and come right before the number, not at the top of a column. Each one covers a
-  single number.
+  number can be in groups. An account number can begin with up to three letters, and any word
+  can touch its end. Labels have to be in English and come right before the number, not at
+  the top of a column. Each one covers a single number.
 - **Gaps.** From the next version: after a label or a `+`, and in an IBAN, up to three
   spaces, dots, dashes, slashes or underscores can stand between two groups, as in
   `Account number: 0001 - 2345 - 6789`. A full stop with a space behind it ends the number,
@@ -151,14 +152,16 @@ tables and order numbers.
   `Phone 120 135 128`. So a number of up to seven digits, or one with spaces in it, is
   hidden only after a colon, `#`, `=`, "number", "no.", "is", `SSN`, `ITIN`, `Acct` or
   `Tel`. A longer number doesn't need that, and neither does one with dashes in it or a zero
-  in front. A decimal such as `1250.25` is never taken for an account or a phone number.
+  in front. A decimal with up to five digits before the point, such as `1250.25`, is never
+  taken for an account or a phone number.
 - **Amounts** start with a dollar sign and have commas between the thousands. The cents can
   be left out. From the next version: so can the commas. Any currency sign works, and so do
   `USD`, `EUR` and `GBP`, before the number or after it, and `dollars`, `euros` and `€`
   after it. `K`, `million` and the end of a range like `$50-100` are hidden with it.
 - **Dates** are two digits, two digits and four digits, with slashes. From the next version:
-  the day and month can have one digit, and the year two. Dashes, dots and English month
-  names work, and so does the year first, with dashes. Time stamps such as
+  the day and month can have one digit. Dashes, dots and English month names work, and so
+  does the year first, with dashes. The year can have two digits in `01/14/26` and
+  `14-Jan-26`, but not in `14 Jan 26` or `01-14-26`. Time stamps such as
   `2026-01-14T10:00:00Z` are sent, and so is a date in a web address, unless the same date
   stands on its own somewhere in the text.
 - **Names and shops** are the three names and five shops in the table. They are there for
@@ -168,7 +171,7 @@ tables and order numbers.
 
 - [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) runs every example in
   the table and in the lists above, against the published 0.3.2 and against this code.
-- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 312 made-up examples
+- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 314 made-up examples
   with a private value in them. Version 0.3.2 hides 35 of them and this code hides 263. It
   also has 137 ordinary lines. Version 0.3.2 takes something out of 10 and this code out of
   16.

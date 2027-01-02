@@ -359,13 +359,13 @@ export const MISSED: ReadonlyArray<
     "SSN",
     "It is «123  45  6789».",
     "columns of a table look like this",
-    "Two spaces, or a line end instead of a space, could be the gap in a table",
+    "Two spaces, or a line end instead of one of the spaces, could be the gap in a table",
   ],
   [
     "SSN",
     "It is «123 45\n6789».",
     "so do two rows of one",
-    "Two spaces, or a line end instead of a space, could be the gap in a table",
+    "Two spaces, or a line end instead of one of the spaces, could be the gap in a table",
   ],
   ["SSN", "SSN ending in «6789»", "could be a year or an amount"],
   [
@@ -407,6 +407,12 @@ export const MISSED: ReadonlyArray<
   ["ACCOUNT", "Account ending in «6789»", "the same, for the last four digits"],
   [
     "ACCOUNT",
+    "Account number: «ABCD12345678»",
+    "four letters are a word",
+    "An account number can begin with up to three letters",
+  ],
+  [
+    "ACCOUNT",
     "Account  Routing\n«000123456789»  «021000021»",
     "labels in a header row",
     "not at the top of a column",
@@ -427,6 +433,7 @@ export const MISSED: ReadonlyArray<
   ],
   ["DATE", "Born «03-07-85».", "no rule for this way of writing a date"],
   ["DATE", "Born «07.03.85».", "the same"],
+  ["DATE", "Posted «14 Jan 26».", "the 26 could count what comes next"],
   ["DATE", '{"posted": "«2026-01-14»T10:00:00Z"}', "a machine wrote it"],
   ["OTHER", "«Maria Lopez» asked for a refund.", "names need a language model"],
   ["OTHER", "Send it to «12 Main Street, Springfield».", "so do addresses"],

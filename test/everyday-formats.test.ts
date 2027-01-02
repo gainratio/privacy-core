@@ -232,13 +232,13 @@ describe("the count, before (0.3.2) and after", () => {
     });
     expect(counts).toEqual([
       // kind, lines, before, after
-      ["ACCOUNT", 44, 1, 37],
+      ["ACCOUNT", 45, 1, 37],
       ["ROUTING", 16, 1, 16],
       ["SSN", 38, 6, 32],
       ["CARD", 45, 9, 40],
       ["PHONE", 50, 5, 44],
       ["AMOUNT", 44, 2, 39],
-      ["DATE", 31, 2, 23],
+      ["DATE", 32, 2, 23],
       ["EMAIL", 25, 7, 20],
       ["IBAN", 12, 2, 12],
       ["OTHER", 7, 0, 0],
