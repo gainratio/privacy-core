@@ -65,6 +65,21 @@ const TWICE: readonly (readonly [string, string, string])[] = [
     "Account number: [ACCOUNT_1], or [ACCOUNT_2]",
   ],
   [
+    "an account number, the first time with a word stuck to it",
+    "Account number:000123456789Statement period January. Paid from 000123456789 today",
+    "Account number:[ACCOUNT_1]Statement period January. Paid from [ACCOUNT_1] today",
+  ],
+  [
+    "an account number, the second time with a word stuck to it",
+    "Account number: 000123456789, ref000123456789, 0001-2345-6789paid",
+    "Account number: [ACCOUNT_1], ref[ACCOUNT_1], [ACCOUNT_2]paid",
+  ],
+  [
+    "an account number with letters, the second time without them",
+    "Account number: GB12345678. Paid from 12345678",
+    "Account number: [ACCOUNT_1]. Paid from [ACCOUNT_2]",
+  ],
+  [
     "an account number, read out digit by digit",
     "Account number: 0 0 0 1 2 3 4 5 6 7 8 9. So 0 0 0 1 2 3 4 5 6 7 8 9?",
     "Account number: [ACCOUNT_1]. So [ACCOUNT_1]?",
@@ -108,6 +123,11 @@ const TWICE: readonly (readonly [string, string, string])[] = [
     "a date, the second time in a web address",
     "From 2026-01-14: https://example.com/blog/2026-01-14-update",
     "From [DATE_1]: https://example.com/blog/[DATE_1]-update",
+  ],
+  [
+    "a date, the second time in a time stamp",
+    "From 2026-01-14: 2026-01-14T10:00:00Z INFO started",
+    "From [DATE_1]: [DATE_1]T10:00:00Z INFO started",
   ],
   // Nothing tells "100000000 yen" from the routing number it equals, so it goes too.
   [

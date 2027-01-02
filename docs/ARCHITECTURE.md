@@ -54,8 +54,8 @@ flowchart TD
    the longest part of it that ends at a separator and passes the check is taken
    instead. Two more rules take a card with any marks after a label such as `Card:`, and one
    with wide gaps, or over the end of a line, right after any other word.
-   Once a number is found, every other copy of it is found too,
-   without its label and however it is spaced. Overlapping spans are MERGED into
+   Once a number is found, every other copy of it is found too, without its label, stuck
+   to a word, and with gaps of up to three characters. Overlapping spans are MERGED into
    their union — the earlier span's type is kept and its value becomes the
    union's exact text — so an overlap can only widen what is redacted, never
    uncover a neighbour. On an exact tie, `RULES` order picks the type, which is

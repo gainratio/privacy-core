@@ -35,15 +35,19 @@ Somebody who sees one label believes the number is gone, so the other copies of 
 text matter just as much. Version 0.3.2 hides a copy only if it is also written in a way from
 the table. Else it sends the copy, or stops with an error if the two are written the same.
 
-From the next version: copies are hidden too, without a label in front and in other groups.
-In `Account number: 000123456789`, then `I typed 0001-2345-6789`, both go. A card
-typed in two ways gets two labels: `4111 1111 1111 1111 or 4111111111111111` goes out as
-`[CARD_1] or [CARD_2]`. Some copies are still sent:
+From the next version: copies are hidden too. They need no label, they can be in other
+groups, and they can touch a word. One number typed in two ways gets two labels:
+`Account number: 000123456789, ref0001-2345-6789` goes out as
+`Account number: [ACCOUNT_1], ref[ACCOUNT_2]`. Once a date is hidden, its copies in time stamps
+and web addresses are hidden too. `2026-01-14, 2026-01-14T10:00:00Z` goes out as
+`[DATE_1], [DATE_1]T10:00:00Z`.
 
-- Some that touch letters. `Account number: 000123456789, ref000123456789` goes out as
-  `Account number: [ACCOUNT_1], ref000123456789`
+Some copies are still sent:
+
 - Gaps wider than three spaces. `SSN 123456789, or 123    45    6789` goes out as
   `SSN [SSN_1], or 123    45    6789`
+- Phone numbers from other countries without the country code. `+44 20 7946 0958, 020 7946 0958`
+  goes out as `[PHONE_1], 020 7946 0958`
 - Amounts without their sign. `$1500, yes, 1500` goes out as `[AMOUNT_1], yes, 1500`
 
 ## Partly hidden
@@ -145,7 +149,8 @@ tables and order numbers.
 - **Dates** are two digits, two digits and four digits, with slashes. From the next version:
   the day and month can have one digit, and the year two. Dashes, dots and English month
   names work, and so does the year first, with dashes. Time stamps such as
-  `2026-01-14T10:00:00Z` are sent, and so is a date in a web address.
+  `2026-01-14T10:00:00Z` are sent, and so is a date in a web address, unless the same date
+  stands on its own somewhere in the text.
 - **Names and shops** are the three names and five shops in the table. They are there for
   the demo. Finding other names isn't built yet.
 

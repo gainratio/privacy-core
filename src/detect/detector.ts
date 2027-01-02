@@ -84,6 +84,8 @@ function spellings({ type, value }: Span): readonly string[] {
   if (type === "DATE") return [value];
   if (!NUMBERS.has(type)) return [];
   const number = value.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  // The letters that touch an account may be part of it, or not: `X12345678`.
+  if (type === "ACCOUNT") return [number, number.replace(/[A-Z]/g, "")];
   if (type !== "PHONE") return [number];
   const national = number.replace(/^1(?=\d{10}$)/, "");
   return [national, `1${national}`];
@@ -92,7 +94,7 @@ function spellings({ type, value }: Span): readonly string[] {
 /** Looks a spelling up. */
 type TypeOf = (spelling: string) => EntityType | undefined;
 
-/** One run of letters and digits. */
+/** One run of letters, or one of digits: `ref123` is two. */
 interface Word {
   readonly text: string;
   readonly start: number;
@@ -126,8 +128,9 @@ function copyAt(
  * a style no rule knows (`4111_1111_1111_1111`), and somebody who sees one label
  * believes the number is hidden.
  *
- * A copy begins and ends where a word does: `0123456789A` is left alone when 123456789
- * is known. Each word starts at most `LONGEST_NUMBER` lookups, so this is linear.
+ * A copy begins and ends where a word does. When 123456789 is known, `ref123456789` has a
+ * copy in it, and `0123456789` is another number. Each word starts at most
+ * `LONGEST_NUMBER` lookups, so this is linear.
  */
 function repeatSpans(text: string, found: readonly Span[]): Span[] {
   // Reversed, because the last entry wins and the first span has the best type.
@@ -141,7 +144,7 @@ function repeatSpans(text: string, found: readonly Span[]): Span[] {
   const lengths = new Set(Array.from(known.keys(), (key) => key.length));
   const typeOf: TypeOf = (spelling) =>
     lengths.has(spelling.length) ? known.get(spelling) : undefined;
-  const words = Array.from(text.matchAll(/[A-Za-z0-9]+/g), (m) => ({
+  const words = Array.from(text.matchAll(/[A-Za-z]+|[0-9]+/g), (m) => ({
     text: m[0].toUpperCase(),
     start: m.index,
     end: m.index + m[0].length,
