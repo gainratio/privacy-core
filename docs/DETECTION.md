@@ -44,11 +44,16 @@ and web addresses are hidden too. `2026-01-14, 2026-01-14T10:00:00Z` goes out as
 
 Some copies are still sent:
 
-- Gaps wider than three spaces. `SSN 123456789, or 123    45    6789` goes out as
-  `SSN [SSN_1], or 123    45    6789`
+- Gaps wider than three spaces, or with letters in them. `SSN 123456789, or 123    45    6789`
+  goes out as `SSN [SSN_1], or 123    45    6789`, and `SSN 123456789, 123&nbsp;45&nbsp;6789`
+  goes out as `SSN [SSN_1], 123&nbsp;45&nbsp;6789`
 - Phone numbers from other countries without the country code. `+44 20 7946 0958, 020 7946 0958`
   goes out as `[PHONE_1], 020 7946 0958`
+- US phone numbers without the area code. `(415) 555-0132, or 555-0132` goes out as
+  `[PHONE_1], or 555-0132`
 - Amounts without their sign. `$1500, yes, 1500` goes out as `[AMOUNT_1], yes, 1500`
+- Dates and email addresses in a style from the right-hand column of the table.
+  `2026-01-14, or 20260114` goes out as `[DATE_1], or 20260114`
 
 ## Partly hidden
 

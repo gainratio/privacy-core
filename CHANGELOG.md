@@ -38,9 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `$1.5 million` as `[AMOUNT_1].5 million`.
 - **The same number written twice is hidden twice.** A second copy without its label, in
   another style or stuck to a word was sent, or made the whole redaction stop with
-  `ResidualValueError`. Now it is hidden too. Some copies are still sent: ones with gaps
-  wider than three spaces, phone numbers without their country code, and amounts without
-  their sign. The check behind that error stays, as a safety net.
+  `ResidualValueError`. Now it is hidden too. Some copies are still sent, such as phone
+  numbers without their country code and amounts without their sign. `docs/DETECTION.md`
+  lists them. The check behind that error stays, as a safety net.
 - **Large hostile input no longer freezes the page.** 512 KiB of `$1,` took 0.3.2 about 100
   seconds. The slowest text we could build now takes about half a second in Node, and less
   than one second in Chromium, Firefox and Safari's engine.
