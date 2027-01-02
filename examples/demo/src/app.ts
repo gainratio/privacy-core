@@ -147,7 +147,8 @@ async function runLoop(refs: Refs): Promise<void> {
       payload.vaultRef,
     );
     refs.status.textContent =
-      "Done. The provider only saw placeholders; real values were restored locally.";
+      "Done. Of your text, the provider got only what step 2 shows. " +
+      "The real values were put back on this device.";
   } catch (err) {
     refs.answer.textContent = `Error: ${String(err)}`;
     refs.status.textContent = "Error (see answer pane).";
@@ -214,9 +215,10 @@ export function mountApp(root: HTMLElement): void {
 
 const TEMPLATE = `
   <header>
-    <h1>EdgeProc Privacy Core</h1>
-    <p>Raw text stays on your device. Only redacted placeholders reach the provider,
-       then the answer is rehydrated locally. Provider: <strong>{{provider}}</strong></p>
+    <h1>privacy-core</h1>
+    <p>Hides card numbers, email addresses and Social Security numbers before text goes to an AI,
+       then puts them back in the answer. It misses some things, and most names are sent as they
+       are, so read step 2 before you approve it. Provider: <strong>{{provider}}</strong></p>
   </header>
   <main>
     <section>

@@ -22,7 +22,7 @@ recognizes. Click **Approve & send**, and you see the answer with the real value
 back. With no key set, the demo uses an offline stand-in for the AI
 (`NoLLMProvider`), so nothing goes over the network.
 
-![The demo, step by step: the made-up statement, each value next to its label, the text that will be sent, and the answer with the real values put back](assets/live-demo.gif)
+![The demo, step by step: the made-up statement, each value next to its label, the text that will be sent, the answer with the real values put back, and a send without approval that is refused](assets/live-demo.gif)
 
 The demo hides the name Ada Lovelace and the shops, because a few names and shops are
 built in for it. It won't hide the names in your own text. Paste some and see.

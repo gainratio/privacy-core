@@ -64,6 +64,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README and `docs/DETECTION.md` now list the ways of writing a value that 0.3.2 does
   not hide, such as `$1500` and `+14155550132`. A test runs the examples in the table. The
   browser test now also looks for the dates, shops and amounts in the demo's statement.
+- The demo carries the project's name, and says that it misses some things and that most
+  names are sent as they are. It used to say that only placeholders reach the AI company,
+  and then sent names. Its pictures are new.
 
 ## [0.3.2] — 2026-10-04
 

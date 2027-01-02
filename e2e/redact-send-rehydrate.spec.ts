@@ -119,7 +119,8 @@ const REQUIRED_TOKENS = [
 const EVERYDAY_LINES = HIDDEN.flatMap(([, lines]) => lines).join("\n");
 
 const SUCCESS_TEXT =
-  "Done. The provider only saw placeholders; real values were restored locally.";
+  "Done. Of your text, the provider got only what step 2 shows. " +
+  "The real values were put back on this device.";
 
 /**
  * Confirm we are driving THIS demo before asserting anything about it.
@@ -134,7 +135,7 @@ async function assertDemoIsMounted(page: import("@playwright/test").Page) {
   await expect(
     page.locator("h1"),
     "the server on :5173 is not the privacy-core demo — stop the other one (lsof -ti tcp:5173)",
-  ).toHaveText("EdgeProc Privacy Core");
+  ).toHaveText("privacy-core");
 }
 
 /** Answers a request the way OpenRouter does. */
@@ -145,6 +146,24 @@ function reply(route: Route, content: string): Promise<void> {
     body: JSON.stringify({ choices: [{ message: { content } }] }),
   });
 }
+
+test("the page says what it hides, and that most names are sent", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await assertDemoIsMounted(page);
+  const intro = page.locator("header p");
+  await expect(intro).toContainText(
+    "Hides card numbers, email addresses and Social Security numbers before text " +
+      "goes to an AI, then puts them back in the answer.",
+  );
+  await expect(intro).toContainText("most names are sent as they are");
+
+  await page.locator("#input").fill("Maria Lopez pays with 4242424242424242.");
+  await expect(page.locator("#wire")).toHaveText(
+    "Maria Lopez pays with [CARD_1].",
+  );
+});
 
 test("redact → send → rehydrate: only placeholders cross the wire", async ({
   page,
