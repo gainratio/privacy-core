@@ -160,7 +160,7 @@ See [SECURITY.md](../SECURITY.md) for reporting a vulnerability.
 | Nothing the published 0.3.2 redacts stops being redacted | [`test/v032-recall-floor.test.ts`](../test/v032-recall-floor.test.ts) (that package itself, installed from npm, on 40,000 lines of random text) |
 | A raw string cannot reach a provider | [`test/brand-compile-proof.test.ts`](../test/brand-compile-proof.test.ts) and `pnpm build` |
 | Hostile input stays fast: 512 KiB of text built to slow down any of the rules is redacted in under 1.5 s of processor time (at most 0.45 s measured, on a Mac with Node 24) | [`test/detection-regressions.test.ts`](../test/detection-regressions.test.ts), timed outside coverage instrumentation |
-| The everyday ways to write a value never reach the network, in a real browser | `pnpm test:e2e` pastes 193 made-up lines into the demo and compares the request with what may be sent |
+| The everyday ways to write a value never reach the network, in a real browser | `pnpm test:e2e` pastes 193 made-up examples into the demo and compares the request with what may be sent |
 | Every source line and branch is exercised | Vitest coverage thresholds pinned at 100% in `pnpm gate` |
 
 It does **not** prove: that anything outside the recognized table is caught (it is not); that

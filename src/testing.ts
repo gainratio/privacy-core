@@ -29,8 +29,8 @@
  * decoding, so these have to live in the fixture a real browser drives — a unit
  * test cannot vouch for them.
  *
- * Each value appears exactly ONCE: a standalone second copy of an already-vaulted
- * value is what the residual guard fails closed on.
+ * Each number and each email address appears exactly ONCE, so that every label in the
+ * browser test stands for a value of its own.
  */
 export const SYNTHETIC_STATEMENT = `MONTHLY STATEMENT — FIRST INVENTED BANK
 

@@ -45,6 +45,11 @@ const TWICE: readonly (readonly [string, string, string])[] = [
     "Account number: [ACCOUNT_1]. Please confirm [ACCOUNT_1] is correct.",
   ],
   [
+    "an account number that could be a Social Security number",
+    "Account number: 123456789. Please confirm 123456789.",
+    "Account number: [ACCOUNT_1]. Please confirm [SSN_1].",
+  ],
+  [
     "an account number, without its label and in another style",
     "Account number: 000123456789. I typed 0001-2345-6789.",
     "Account number: [ACCOUNT_1]. I typed [ACCOUNT_2].",
@@ -175,6 +180,13 @@ describe("the guard underneath refuses what would still be sent", () => {
       );
     },
   );
+
+  it("lets a text through with nothing left in it", async () => {
+    const text = "Card 4242 4242 4242 4242 for Ada Lovelace at Whole Foods.";
+    expect((await redact(text)).payload.redactedText).toBe(
+      "Card [CARD_1] for [NAME_1] at [MERCHANT_1].",
+    );
+  });
 
   it("leaves nothing that could be approved and sent", async () => {
     // Collect what was minted instead of starting from "": an empty string would

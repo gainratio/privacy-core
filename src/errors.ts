@@ -142,10 +142,10 @@ export class UnresolvedPlaceholderError extends PrivacyCoreError {}
 
 /**
  * Thrown by {@link redactForEgress} when a value the detector recognised (and
- * wrote into the vault) still appears verbatim in the redacted output — e.g. a
- * second, unlabelled copy of an account number that the label-gated rule only
- * matched once. Emitting it would put a value the tool already knows is PII on
- * the wire, so redaction fails closed instead of leaking it. The reversibility
- * backstop is the human preview; this is the belt to that suspenders.
+ * wrote into the vault) still appears verbatim in the redacted output. The
+ * detector hides every copy of a value it found, so this is the net underneath,
+ * for a copy it passed over. Emitting it would put a value the tool already
+ * knows is PII on the wire, so redaction fails closed instead of leaking it. The
+ * reversibility backstop is the human preview; this is the belt to that suspenders.
  */
 export class ResidualValueError extends PrivacyCoreError {}

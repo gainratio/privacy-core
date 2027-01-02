@@ -115,7 +115,7 @@ The next version knows more ways to write an amount and a date, so it takes more
 
 - [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) runs every example in
   the table and in the lists above, against the published 0.3.2 and against this code.
-- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 193 made-up lines
+- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 193 made-up examples
   with a private value in them, and 104 ordinary ones. It counts how many 0.3.2 and this
   code get right.
 - [`test/detector-completeness.test.ts`](../test/detector-completeness.test.ts) sends
