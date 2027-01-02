@@ -1,18 +1,20 @@
 import { ssnValid } from "../checksums.js";
 import { labelled } from "../labelled.js";
-import { DASHES, LINE_BREAK, NINE_DIGITS, OWN_WORD } from "../pieces.js";
+import { gap, NINE_DIGITS, OWN_WORD } from "../pieces.js";
 import type { Rule } from "../rule.js";
+
+/** Where a mail program broke a long line. In a reply the next one starts with `>`. */
+const LINE_BREAK = String.raw`[\r\n]{1,4}(?:>\p{Zs}?){0,2}`;
 
 const TAX_ID_LABEL = String.raw`ssn|itin|${OWN_WORD}tin|tax(?:payer)?[\s_-]?id(?:entification)?|social[\s_-]?security`;
 
 /**
  * US SSN / ITIN written with separators: `123-45-6789`, `123 45 6789`, and the
- * same shape with any ONE consistent separator — a dot, a slash, an underscore, any
- * whitespace (NBSP included), or any Unicode dash, which may have spaces around it. The
- * back-reference `\1` makes the second separator repeat the first, so a mixed
- * `123-45.6789` is not taken. A line may end after a dash, but not at a space: then it
- * could be two rows of a table. A word may touch the number (`SSN123-45-6789`); another
- * digit may not.
+ * same shape with any ONE consistent separator: any whitespace (NBSP included), or a mark
+ * with or without spaces around it. The back-reference `\1` makes the second separator
+ * repeat the first, so a mixed `123-45.6789` is not taken. A line may end after a dash,
+ * but not at a space: then it could be two rows of a table. A word may touch the number
+ * (`SSN123-45-6789`); another digit may not.
  *
  * Deliberately NOT gated on `ssnValid`. v0.2.2 redacted every dashed
  * `ddd-dd-dddd`, and the SSA issuance rules would drop real identifiers written
@@ -22,7 +24,7 @@ const TAX_ID_LABEL = String.raw`ssn|itin|${OWN_WORD}tin|tax(?:payer)?[\s_-]?id(?
  * The separators are what make the shape specific enough on their own.
  */
 const SSN_SEPARATED_RE = new RegExp(
-  String.raw`(?<!\d)\d{3}(?:([\s./_]|\p{Zs}?[${DASHES}]\p{Zs}?)\d{2}\1|\p{Pd}\d{2}\p{Pd}${LINE_BREAK}|\p{Pd}${LINE_BREAK}\d{2}\p{Pd})\d{4}(?!\d)`,
+  String.raw`(?<!\d)\d{3}(?:(\s|${gap()})\d{2}\1|\p{Pd}\d{2}\p{Pd}${LINE_BREAK}|\p{Pd}${LINE_BREAK}\d{2}\p{Pd})\d{4}(?!\d)`,
   "gu",
 );
 

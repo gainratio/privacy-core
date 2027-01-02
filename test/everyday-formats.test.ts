@@ -201,15 +201,15 @@ describe("the count, before (0.3.2) and after", () => {
     });
     expect(counts).toEqual([
       // kind, lines, before, after
-      ["ACCOUNT", 38, 1, 31],
+      ["ACCOUNT", 43, 1, 36],
       ["ROUTING", 16, 1, 16],
       ["SSN", 37, 6, 31],
       ["CARD", 40, 9, 34],
-      ["PHONE", 41, 4, 35],
+      ["PHONE", 49, 5, 43],
       ["AMOUNT", 44, 2, 39],
       ["DATE", 31, 2, 23],
       ["EMAIL", 24, 7, 19],
-      ["IBAN", 10, 2, 10],
+      ["IBAN", 11, 2, 11],
       ["OTHER", 7, 0, 0],
     ]);
     const total = (column: 1 | 2 | 3) =>
@@ -227,7 +227,7 @@ describe("the count, before (0.3.2) and after", () => {
     const wronglyHidden = (find: (text: string) => Span[]) =>
       ordinary.filter((line) => find(line).length > 0).length;
     const [before, after] = [wronglyHidden(detect032), wronglyHidden(detect)];
-    expect([ordinary.length, before, after]).toEqual([134, 10, 16]);
+    expect([ordinary.length, before, after]).toEqual([135, 10, 16]);
     expect(page("DETECTION.md")).toContain(
       `has ${ordinary.length} ordinary lines. Version 0.3.2 takes something out of ${before} and this code out of ${after}.`,
     );

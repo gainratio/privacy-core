@@ -1,6 +1,6 @@
 import { luhnValid } from "../checksums.js";
 import { labelled } from "../labelled.js";
-import { DASHES } from "../pieces.js";
+import { DASHES, gap } from "../pieces.js";
 import type { Rule } from "../rule.js";
 
 /**
@@ -22,9 +22,8 @@ import type { Rule } from "../rule.js";
  * quantifier is bounded, so the pattern is linear.
  */
 const CARD_START = "(?=[3-6]|2[2-7])";
-const CARD_GAP = String.raw`(?:\p{Zs}|\p{Zs}?[./_\u00b7${DASHES}]\p{Zs}?)`;
 const CARD_RE = new RegExp(
-  String.raw`${CARD_START}(?<!\d[A-Za-z_]*)(?:\d{13,19}|\d{4}(${CARD_GAP})\d{4}\1\d{4}\1(?:\d{4}(?:\1\d{1,3})?|\d{1,3})|\d{4}(${CARD_GAP})\d{6}\2\d{4,5})(?!\d)`,
+  String.raw`${CARD_START}(?<!\d[A-Za-z_]*)(?:\d{13,19}|\d{4}(${gap()})\d{4}\1\d{4}\1(?:\d{4}(?:\1\d{1,3})?|\d{1,3})|\d{4}(${gap()})\d{6}\2\d{4,5})(?!\d)`,
   "gu",
 );
 

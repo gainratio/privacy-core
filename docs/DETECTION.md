@@ -115,21 +115,22 @@ tables and order numbers.
   space, but the same one both times. Without separators, a number is hidden only if it
   could be a real one: it doesn't start with 000, 666 or 9, and the other two parts are not
   all zeros. A nine-digit number that is something else is hidden too if it fits. From the
-  next version: slashes, underscores and dashes with spaces around them work too, and a line
-  can end after a dash. After a label such as `SSN`, `ITIN`, `Tax ID` or `Social Security
-  number`, any nine digits are hidden, in any groups.
+  next version: a slash or an underscore works too, the marks can have spaces around them,
+  and a line can end after a dash. After a label such as `SSN`, `ITIN`, `Tax ID` or
+  `Social Security number`, any nine digits are hidden, in any groups.
 - **Phone numbers** have ten digits, with a space, dot or hyphen between the groups. After
   a bracket it can be left out. `+1` in front is fine. Without brackets, the area code and
   the three digits after it can't start with 0 or 1. Canada and other countries that share
   +1 work the same way. From the next version: the last seven digits can run together after
   a bracket or a dash, and with `+1` all of them can. Numbers from other countries need
-  their `+`. After a label such as `Phone:`, `Tel:`, `Mobile:`, `Cell:` or `Fax:`, 7 to 15
-  digits are hidden in any groups. Only `Mobile: 5550132` is not, because reports count
-  visitors that way.
+  their `+`. After a label such as `Phone:`, `Tel:`, `Mobile:`, `Cell:` or `Fax:`, 7 to 30
+  digits are hidden in any groups, so two numbers with a slash between them both go. Only
+  `Mobile: 5550132` is not, because reports count visitors that way.
 - **IBANs** need capital letters, with or without spaces. The check digits must be right,
   and so must the length for that country. If the country isn't in the official list of
   IBANs, any length from 15 works. SWIFT codes and UK sort codes are sent. From the next
-  version: small letters, dots and dashes work too, for the countries in that list.
+  version: small letters and any groups work too, for the countries in that list, as long as
+  at least half of the IBAN is digits. English sentences can look like one.
 - **Account and routing numbers** are found only after `Account number:` or
   `Routing number:`, spelled exactly like that. An account number has 6 to 17 digits and a
   routing number has 9, with no gaps. A shorter account number could be a year or an
@@ -137,6 +138,10 @@ tables and order numbers.
   `Routing` or `ABA`, in capitals or not, with or without "number", "no." or a colon. The
   number can be in groups, and up to three letters can touch it. Labels have to be in
   English and come right before the number, and each one covers a single number.
+- **Gaps.** From the next version: after a label or a `+`, and in an IBAN, up to three
+  spaces, dots, dashes, slashes or underscores can stand between two groups, as in
+  `Account number: 0001 - 2345 - 6789`. A full stop with a space behind it ends the number,
+  and so do spaces in front of an amount like `4,500.00`.
 - **Labels** of every kind can also be words in a table, like `Savings account 4500 3200` or
   `Phone 120 135 128`. So a number of up to seven digits, or one with spaces in it, is
   hidden only after a colon, `#`, `=`, "number", "no.", "is", `SSN`, `ITIN`, `Acct` or
@@ -158,9 +163,9 @@ tables and order numbers.
 
 - [`test/readme.contract.test.ts`](../test/readme.contract.test.ts) runs every example in
   the table and in the lists above, against the published 0.3.2 and against this code.
-- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 288 made-up examples
-  with a private value in them. Version 0.3.2 hides 34 of them and this code hides 238. It
-  also has 134 ordinary lines. Version 0.3.2 takes something out of 10 and this code out of
+- [`test/everyday-formats.test.ts`](../test/everyday-formats.test.ts) has 302 made-up examples
+  with a private value in them. Version 0.3.2 hides 35 of them and this code hides 252. It
+  also has 135 ordinary lines. Version 0.3.2 takes something out of 10 and this code out of
   16.
 - [`test/ordinary-tables.test.ts`](../test/ordinary-tables.test.ts) makes 12,000 random
   tables and 4,000 order numbers, and fails if something is taken out of one that version

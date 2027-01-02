@@ -1,5 +1,5 @@
 import { IBAN_LENGTHS, ibanValid } from "../checksums.js";
-import { GAP } from "../pieces.js";
+import { ANY_GAP } from "../pieces.js";
 import type { Rule } from "../rule.js";
 
 /**
@@ -76,13 +76,22 @@ function withCountry(value: number, match: string): boolean {
 const IBAN_OF_ANY_COUNTRY = Object.entries(IBAN_LENGTHS)
   .map(([country, length]) => {
     const rest = length - 4; // the country's two letters and two check digits
-    return String.raw`${country}\d{2}(?:${GAP}{0,3}[A-Z0-9]){${rest}}`;
+    return String.raw`${country}${ANY_GAP}\d{2}(?:${ANY_GAP}[A-Z0-9]){${rest}}`;
   })
   .join("|");
 const IBAN_ANY_STYLE_RE = new RegExp(
-  String.raw`(?=[A-Z]{2}\d{2})(?:(?<![A-Z0-9])|(?<=IBAN))(?:${IBAN_OF_ANY_COUNTRY})(?![A-Z0-9])`,
+  String.raw`(?=[A-Z]{2}${ANY_GAP}\d{2})(?:(?<![A-Z0-9])|(?<=IBAN))(?:${IBAN_OF_ANY_COUNTRY})(?![A-Z0-9])`,
   "giu",
 );
+
+/**
+ * For the rule above, mod-97 isn't enough: one in 97 sentences that get this far passes it,
+ * like `is 17 minutes from the harbor to`. But an IBAN is mostly digits.
+ */
+function validAndMostlyDigits(iban: string): boolean {
+  const count = (kind: RegExp) => iban.match(kind)?.length ?? 0;
+  return count(/\d/g) >= count(/[A-Z]/gi) && ibanValid(iban);
+}
 
 export const IBAN_RULES: readonly Rule[] = [
   {
@@ -102,7 +111,7 @@ export const IBAN_RULES: readonly Rule[] = [
   {
     type: "IBAN",
     re: IBAN_ANY_STYLE_RE,
-    accept: ibanValid,
+    accept: validAndMostlyDigits,
     scan: "every-start",
   },
 ];
