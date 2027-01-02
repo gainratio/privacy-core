@@ -359,13 +359,13 @@ export const MISSED: ReadonlyArray<
     "SSN",
     "It is «123  45  6789».",
     "columns of a table look like this",
-    "Two spaces, or a line that ends after a space, could be the gap in a table",
+    "Two spaces, or a line end instead of a space, could be the gap in a table",
   ],
   [
     "SSN",
     "It is «123 45\n6789».",
     "so do two rows of one",
-    "Two spaces, or a line that ends after a space, could be the gap in a table",
+    "Two spaces, or a line end instead of a space, could be the gap in a table",
   ],
   ["SSN", "SSN ending in «6789»", "could be a year or an amount"],
   [

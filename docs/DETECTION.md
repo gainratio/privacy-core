@@ -102,17 +102,18 @@ tables and order numbers.
   `4111 111111111111`, version 0.3.2 can miss it there. From the next version: it is found
   there too. After a dash its first group needs four digits, because else it could be the end
   of an order number. The usual groups can also have dots, slashes, underscores or dashes
-  between them, and a word can touch the number. After a label such as `Card:` or `Visa:`,
-  anything but a letter or a digit can stand between the groups. Without one, commas don't
-  work, because lists of numbers have them. Wide gaps, tabs and the end of a line work right
-  after any other word, but not at the start of a line: that could be a row of a table.
+  between them, the same one every time, and a word can touch the number. After a label such
+  as `Card:` or `Visa:`, anything but a letter or a digit can stand between the groups.
+  Without one, commas don't work, because lists of numbers have them. Wide gaps, tabs and the
+  end of a line work right after any other word, but not at the start of a line: that could
+  be a row of a table.
 - **Email addresses** can use letters from any alphabet. The part after the `@` needs a
   dot. From the next version: the name can have an apostrophe in it, or a mark such as `&`
   or `#`. Not `/` or `=`, because file names and settings look like that. `(at)` and
   `[dot]` need their brackets. `%40` is how an `@` is written in a web address.
 - **Social Security numbers** can have any digits when they are written with separators, so
   tax ID numbers (ITINs) are hidden too. The separator can be a hyphen, a dash, a dot or a
-  space, but the same one both times. Two spaces, or a line that ends after a space, could be
+  space, but the same one both times. Two spaces, or a line end instead of a space, could be
   the gap in a table, so such a number is sent. Without separators, a number is hidden only
   if it could be a real one: it doesn't start with 000, 666 or 9, and the other two parts are
   not all zeros. A nine-digit number that is something else is hidden too if it fits. From

@@ -22,7 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     After a label like `Card:`, with any marks between the groups.
   - `SSN123-45-6789`, `123/45/6789` and `123 - 45 - 6789`.
   - `ada (at) example.com`, `ada[at]example[dot]com`, and `ada%40example.com` in a link.
-  - IBANs in small letters or with dashes.
+  - IBANs in small letters, with dashes, or with the next word stuck to the end.
+  - Gaps of up to three spaces or marks after a label, a `+` or the country of an IBAN, like
+    `Tel: 030 / 23125014` and `GB 82 WEST 1234 5698 7654 32`.
   - Digits from any script, like `４１１１` and `٤١١١`, and every value right after a
     written-out `\n`, as JSON and logs have it.
   - Numbers and email addresses with invisible characters in them, as some web pages have
