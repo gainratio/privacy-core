@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`unsafeBypass` refuses an empty reason.** The docs said you have to give one, but
+  `""` and `"  "` were accepted and logged. Both now throw `MissingBypassReasonError`,
+  before anything is logged or sent.
 - **A mixed-separator card after another digit group is redacted.** The loose
   card recognizer resumed after a rejected greedy candidate, so `Order 7 4111
   1111-1111 1111` could be skipped when the run starting at `7` failed Luhn. It

@@ -87,6 +87,19 @@ export class MissingApiKeyError extends PrivacyCoreError {
 }
 
 /**
+ * Thrown by {@link unsafeBypass} when the reason is empty or blank. The reason is all
+ * the audit log has to explain why raw text was sent, so without one nothing is sent.
+ */
+export class MissingBypassReasonError extends PrivacyCoreError {
+  constructor() {
+    super(
+      "unsafeBypass received no reason. Say why raw text has to be sent: the " +
+        "reason goes into the audit log",
+    );
+  }
+}
+
+/**
  * Thrown by {@link approve} when handed an object the redaction pipeline never
  * minted. A hand-built "pending" could smuggle unreviewed raw text past the
  * guard, so it is rejected outright.

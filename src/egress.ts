@@ -3,7 +3,11 @@ import {
   type EgressGovernance,
   sealEgressReceipt,
 } from "./egressReceipt.js";
-import { ForgedPayloadError, UnapprovedPayloadError } from "./errors.js";
+import {
+  ForgedPayloadError,
+  MissingBypassReasonError,
+  UnapprovedPayloadError,
+} from "./errors.js";
 import type { AuditSink, VaultRef } from "./types.js";
 
 /**
@@ -203,13 +207,15 @@ async function sealDecision(
 /**
  * The explicit, named, audited escape hatch — the ONLY way raw text can be
  * made sendable without going through detection + review. It cannot be silent:
- * it always emits an audit entry recording the human-supplied reason.
+ * it always emits an audit entry recording the human-supplied reason, and an
+ * empty reason is refused.
  */
 export function unsafeBypass(
   raw: string,
   reason: string,
   audit: AuditSink,
 ): RedactedPayload {
+  if (reason.trim() === "") throw new MissingBypassReasonError();
   audit({ kind: "unsafe-bypass", at: Date.now(), reason });
   const payload = Object.freeze({
     redactedText: raw,

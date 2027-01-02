@@ -350,9 +350,9 @@ Everything `src/index.ts` exports, and nothing more:
 
 Typed fail-closed errors are exported too, all extending the `PrivacyCoreError`
 base class: `ForgedPayloadError`, `InputTooLargeError`, `MalformedProviderResponseError`,
-`MissingApiKeyError`, `PlaceholderCollisionError`, `ProviderResponseTooLargeError`,
-`ProviderTimeoutError`, `ResidualValueError`, `UnapprovedPayloadError`,
-`UnresolvedPlaceholderError`, `VaultMismatchError`.
+`MissingApiKeyError`, `MissingBypassReasonError`, `PlaceholderCollisionError`,
+`ProviderResponseTooLargeError`, `ProviderTimeoutError`, `ResidualValueError`,
+`UnapprovedPayloadError`, `UnresolvedPlaceholderError`, `VaultMismatchError`.
 
 The brand factory (`mintPendingRedaction`) and the `SYNTHETIC_STATEMENT` fixture
 are intentionally **not** on the front door — a payload can be earned, not
